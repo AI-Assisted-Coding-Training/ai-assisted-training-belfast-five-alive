@@ -1,0 +1,125 @@
+# Development & Session Onboarding Guide
+
+This guide supplements [AGENTS.md](../AGENTS.md) and [docs/api-contract.md](./api-contract.md) so new coding sessions can pick up tasks quickly without re-discovering repository state, integration edge cases, or workflows.
+
+> **Maintainers & AI agents:** Update [AGENTS.md](../AGENTS.md), this guide, and [README.md](../README.md) whenever major relevant changes land (new files/workflows, major features, architectural/routing conventions, deployment or testing changes, or newly discovered backend gotchas).
+
+## 1. Current Repository State
+
+As of initial template setup (update this section as milestones land):
+
+- **Application code**: Not yet created. The entire frontend will live in a single `index.html` file (plain HTML, CSS, vanilla JS).
+- **CI / Deployment workflow**: Not yet created. GitHub Pages is pre-configured for **GitHub Actions workflow deployment** (`build_type: "workflow"`), so publishing requires adding a workflow under `.github/workflows/`.
+- **Backlog**: Managed in GitHub Issues for `AI-Assisted-Coding-Training/ai-assisted-training-belfast-five-alive` and Shared GitHub Project `#23` ("Planning Poker").
+- **Live URLs**:
+  - Frontend (GitHub Pages): `https://ai-assisted-coding-training.github.io/ai-assisted-training-belfast-five-alive/`
+  - Backend WebSocket: `wss://planning-poker-backend-ymq7.onrender.com/ws`
+  - Backend health check: `https://planning-poker-backend-ymq7.onrender.com/health` (direct browser/probe only — no CORS headers)
+
+### Fast Session Startup Commands
+
+```bash
+git status -s
+gh issue list --state open --limit 30
+gh pr list --state open --limit 20
+```
+
+To inspect or update Shared GitHub Project `#23` (used by `backlog-assistant`), ensure `gh` has the `project` scope:
+
+```bash
+gh auth status
+# If project scope is missing:
+gh auth refresh -s project
+```
+
+---
+
+## 2. Single-File Frontend Guidelines
+
+All frontend code must live in a single HTML file (`index.html`) with **zero frameworks, bundlers, build tools, or preprocessors**.
+
+Recommended internal structure inside `index.html` as features grow:
+
+1. **HTML**: Semantic landmarks (`<header>`, `<main>`, ARIA live regions for status/errors/vote reveals), views toggled cleanly (e.g. join/create view vs. room view).
+2. **CSS (`<style>`)**: CSS custom properties for theme tokens, mobile-first responsive layout, clear focus-visible styles for keyboard accessibility, and clean card/table states (unvoted, voted, revealed, host badge, disconnected banner).
+3. **JavaScript (`<script>`)**: Keep concerns cleanly separated into well-named sections or an IIFE:
+   - **Config & Constants**: WebSocket endpoint, deck definitions, reconnect backoff parameters, validation regexes.
+   - **State**: Single in-memory state object (`userId`, `roomId`, `displayName`, `connectionStatus`, `roomState`, `selectedVote`, `lastError`).
+   - **URL / Room Helpers**: Generate valid room slugs (`^[a-z0-9]{4,32}(-[a-z0-9]{4,32})*$`), read/write room ID via `?room=<id>` or `#<id>` (avoid path-based routing because GitHub Pages serves under `/ai-assisted-training-belfast-five-alive/` without SPA rewrites), and build shareable invite URLs relative to `window.location`.
+   - **WebSocket Client**: Connection lifecycle, message parsing, reconnect loop with backoff, and clean teardown on intentional leave.
+   - **Rendering**: Pure/predictable DOM updates driven by state snapshots; escape or use `textContent` (never `innerHTML` with user-supplied `name` or `value` strings) to prevent XSS.
+
+---
+
+## 3. Backend Integration Cheat Sheet & Gotchas
+
+Always treat [docs/api-contract.md](./api-contract.md) as the source of truth. Key frontend pitfalls to avoid:
+
+| Area | Rule / Gotcha |
+|---|---|
+| **Room ID validation** | Must match `^[a-z0-9]{4,32}(-[a-z0-9]{4,32})*$` and total length ≤ 128. Invalid values fail the WS upgrade with HTTP `400`. |
+| **Display name** | 1–32 chars after trim. **Names are not unique** in a room — key UI elements by `user.id`, and disambiguate duplicate names if needed. |
+| **Deck parameter** | Optional, ≤ 32 chars after trim. Only the **room-creating** connection sets `deck`; joiners' `deck` param is ignored. When omitted by the creator, `state.deck` is **absent** (not `null`), so provide a sensible frontend fallback. |
+| **Vote payload type** | `vote.value` **must be a JSON string** (1–64 trimmed chars), e.g. `"5"`, never number `5`. Server returns `value` verbatim without trimming. |
+| **State replacement** | Every `state` message is a **full snapshot**. Replace local room state wholesale — do not diff-merge stale users or votes. |
+| **Pre-reveal privacy** | While `revealed === false`, `state.votes` is `null`; use `users[].hasVoted` for voted indicators. Track the local user's own selected card in client state so they can see/change their choice before reveal. |
+| **Host authority** | Host is `state.hostId === myUserId` and can change mid-session when a host disconnects. Hide/disable Reveal & Reset for non-hosts, and still surface server `error` messages cleanly. |
+| **Reset edge case** | Sending `reset` when already unrevealed with zero votes returns error `"Votes are already reset"`. Disable Reset when `!state.revealed && !state.users.some(u => u.hasVoted)`. |
+| **Reveal with 0 votes** | Allowed by the backend; `state.votes` becomes `{}`. Handle empty vote summaries without `NaN`/divide-by-zero. |
+| **No reconnect resume** | Reconnecting assigns a **new `userId`**, new `seq` (back of host queue), and clears the previous vote. Do not assume a reconnected host keeps host status. |
+| **Render spin-down & `1001`** | Backend is hosted on Render and may cold-start or restart with WS close code `1001` (`"server_shutdown"`). Show clear connecting/reconnecting feedback and retry with backoff. |
+| **`GET /health` has no CORS** | Do **not** `fetch()` `/health` from browser JS — CORS will block it. Rely on WebSocket connection state instead. |
+| **No `leave` message** | Leaving a room is simply closing the WebSocket (`ws.close()`). Suppress auto-reconnect when the user intentionally leaves. |
+| **XSS safety** | Both `users[].name` and `votes[id]` are arbitrary user strings. Always render via `textContent`, never `innerHTML`. |
+
+---
+
+## 4. Deployment (GitHub Pages)
+
+Repository GitHub Pages settings:
+
+- **URL**: `https://ai-assisted-coding-training.github.io/ai-assisted-training-belfast-five-alive/`
+- **Build type**: `workflow` (GitHub Actions)
+- **HTTPS**: Enforced (required for clean `wss://` usage and Clipboard API for copying invite links)
+
+When setting up deployment, create a GitHub Actions workflow (e.g. `.github/workflows/deploy-pages.yml`) triggered on pushes to `main` using `actions/checkout`, `actions/configure-pages`, `actions/upload-pages-artifact` (publishing `index.html` / static root), and `actions/deploy-pages` with `pages: write` and `id-token: write` permissions.
+
+---
+
+## 5. Workflows & Repository Skills
+
+Four project skills live under `.agents/skills/`:
+
+1. **`backlog-assistant`** (`.agents/skills/backlog-assistant/SKILL.md`):
+   - Create/refine Epics and Stories, break Epics into INVEST Draft Stories, and fetch/sync tickets with GitHub Issues & Project `#23`.
+   - Local ticket markdowns belong in `.backlog/` (gitignored; only `.backlog/config.json` is tracked).
+   - Never writes to GitHub without explicit user `approve`.
+2. **`create-pull-request`** (`.agents/skills/create-pull-request/SKILL.md`):
+   - Creates GitHub PRs via `gh` CLI using the branch naming convention `feature/<xxxx>/<short-description>` (where `<xxxx>` is a numerical identifier).
+   - Formats the PR body with a short description of what was implemented and a factual list of verifications already run against the branch.
+3. **`process-transcripts`** (`.agents/skills/process-transcripts/SKILL.md`):
+   - Converts `.vtt`, `.docx`, or `.txt` files in `transcripts/in/` into summaries in `transcripts/out/` and archives originals to `transcripts/archive/`.
+   - All contents of `transcripts/*/` are gitignored (only `.gitkeep` files are tracked).
+4. **`grilling`** (`.agents/skills/grilling/SKILL.md`):
+   - Runs structured design-tree interview rounds to stress-test requirements or design choices before coding.
+
+---
+
+## 6. Local Preview & Verification Checklist
+
+Because there is no build step, preview locally by serving the repo root over loopback-only HTTP (preferred over `file://` so URL query params, Clipboard API, and browser security policies behave realistically, while `--bind 127.0.0.1` avoids exposing gitignored `transcripts/` or `.backlog/` files on the local network):
+
+```bash
+python3 -m http.server 8000 --bind 127.0.0.1
+# Open http://127.0.0.1:8000/
+```
+
+When validating frontend changes, verify with **at least two browser tabs/windows** against the live backend:
+
+- [ ] **Create & Join**: Create room, copy/open invite link in second tab, verify both participants appear and first tab is host.
+- [ ] **Voting**: Vote in both tabs; verify `hasVoted` indicators appear while vote values remain hidden pre-reveal; change vote before reveal.
+- [ ] **Reveal & Lock**: Reveal as host; verify all votes display accurately (and verify non-host cannot reveal, and voting is locked while revealed).
+- [ ] **Reset**: Reset as host; verify votes clear and voting re-enables.
+- [ ] **Host Handoff**: Close host tab; verify second tab automatically receives host controls without page reload.
+- [ ] **Edge Cases**: Duplicate display names, reveal with 0 votes, long names (32 chars), special characters in names (XSS check), disconnect/reconnect feedback.
+- [ ] **Responsive & Accessible**: Keyboard navigation through cards/controls, clear focus states, usable at mobile (~375px) and desktop widths.
