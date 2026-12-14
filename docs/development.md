@@ -107,11 +107,11 @@ Four project skills live under `.agents/skills/`:
 
 ## 6. Local Preview & Verification Checklist
 
-Because there is no build step, preview locally by serving the repo root over HTTP (preferred over `file://` so URL query params, Clipboard API, and browser security policies behave realistically):
+Because there is no build step, preview locally by serving the repo root over loopback-only HTTP (preferred over `file://` so URL query params, Clipboard API, and browser security policies behave realistically, while `--bind 127.0.0.1` avoids exposing gitignored `transcripts/` or `.backlog/` files on the local network):
 
 ```bash
-python3 -m http.server 8000
-# Open http://localhost:8000/
+python3 -m http.server 8000 --bind 127.0.0.1
+# Open http://127.0.0.1:8000/
 ```
 
 When validating frontend changes, verify with **at least two browser tabs/windows** against the live backend:

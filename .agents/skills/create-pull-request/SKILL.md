@@ -31,7 +31,11 @@ Regex for a valid branch name:
 
 ## Procedure
 
-### 1. Preflight & Change Inspection
+### 1. Resolve Base Branch, Preflight & Change Inspection
+
+First resolve the target **`<base-branch>`** once and reuse it in every step below:
+- Use the user-specified base branch if one was provided.
+- Otherwise resolve the repository's default branch (e.g. `gh repo view --json defaultBranchRef -q .defaultBranchRef.name`, falling back to `main`).
 
 Run read-only checks to understand the exact state of the repository:
 
@@ -42,21 +46,21 @@ git --no-pager diff --stat
 gh --version && gh auth status
 ```
 
-- Inspect both staged/unstaged changes and commits ahead of `origin/main` (`git --no-pager log origin/main..HEAD --oneline` and `git --no-pager diff origin/main...HEAD`).
-- Confirm there are actual changes to put in a PR; if nothing is changed or committed ahead of `main`, inform the user and stop.
+- Inspect both staged/unstaged changes and commits ahead of `origin/<base-branch>` (`git --no-pager log "origin/<base-branch>..HEAD" --oneline` and `git --no-pager diff "origin/<base-branch>...HEAD"`).
+- Confirm there are actual changes to put in a PR; if nothing is changed or committed ahead of `<base-branch>`, inform the user and stop.
 - Check for accidental files (e.g. secrets, scratch files, local `.backlog/` ticket files, or `transcripts/` artifacts).
 - Per [AGENTS.md](../../../AGENTS.md), verify that `AGENTS.md` and relevant docs (`docs/development.md`, `README.md`) were updated if the PR introduces major relevant changes.
 
 ### 2. Ensure Correct Branch Name
 
 - **Already on a valid `feature/<xxxx>/<short-description>` branch**: Keep using it (unless the user asks to rename).
-- **Currently on `main` (or default branch)**:
-  - Never push feature work directly to `main`.
+- **Currently on `<base-branch>` (or the default branch)**:
+  - Never push feature work directly to `<base-branch>`.
   - If changes are uncommitted, create and switch to the new branch:
     ```bash
     git checkout -b feature/<xxxx>/<short-description>
     ```
-  - If commits were already made locally on `main` ahead of `origin/main`, create the feature branch at `HEAD` (`git checkout -b feature/<xxxx>/<short-description>`) and remind the user (or offer to reset local `main` back to `origin/main` after confirming).
+  - If commits were already made locally on `<base-branch>` ahead of `origin/<base-branch>`, create the feature branch at `HEAD` (`git checkout -b feature/<xxxx>/<short-description>`) and remind the user (or offer to reset local `<base-branch>` back to `origin/<base-branch>` after confirming).
 - **Currently on a non-matching feature branch**:
   - Rename it with `git branch -m feature/<xxxx>/<short-description>` (only if it has not been shared/pushed under another PR; otherwise ask the user before renaming).
 
@@ -80,11 +84,11 @@ Collect only verifications that were **actually executed against this branch** (
 
 ### 5. Create the Pull Request
 
-Use the `gh` CLI to open the PR targeting `main` (or the user-specified base branch):
+Use the `gh` CLI to open the PR targeting the `<base-branch>` resolved in Step 1:
 
 ```bash
 gh pr create \
-  --base main \
+  --base "<base-branch>" \
   --head "feature/<xxxx>/<short-description>" \
   --title "<Short, clear PR title>" \
   --body "$(cat <<'EOF'
