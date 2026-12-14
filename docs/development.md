@@ -8,8 +8,8 @@ This guide supplements [AGENTS.md](../AGENTS.md) and [docs/api-contract.md](./ap
 
 As of initial template setup (update this section as milestones land):
 
-- **Application code**: Not yet created. The entire frontend will live in a single `index.html` file (plain HTML, CSS, vanilla JS).
-- **CI / Deployment workflow**: Not yet created. GitHub Pages is pre-configured for **GitHub Actions workflow deployment** (`build_type: "workflow"`), so publishing requires adding a workflow under `.github/workflows/`.
+- **Application code**: `index.html` currently hosts a static coming-soon placeholder page (plain HTML, CSS, vanilla JS). The full WebSocket Planning Poker frontend will replace it in the same single `index.html` file.
+- **CI / Deployment workflow**: `.github/workflows/deploy-pages.yml` stages `index.html` (plus `.nojekyll`) into `_site/` and deploys to GitHub Pages on pushes to `main` (or manual `workflow_dispatch`).
 - **Backlog**: Managed in GitHub Issues for `AI-Assisted-Coding-Training/ai-assisted-training-belfast-five-alive` and Shared GitHub Project `#23` ("Planning Poker").
 - **Live URLs**:
   - Frontend (GitHub Pages): `https://ai-assisted-coding-training.github.io/ai-assisted-training-belfast-five-alive/`
@@ -82,7 +82,7 @@ Repository GitHub Pages settings:
 - **Build type**: `workflow` (GitHub Actions)
 - **HTTPS**: Enforced (required for clean `wss://` usage and Clipboard API for copying invite links)
 
-When setting up deployment, create a GitHub Actions workflow (e.g. `.github/workflows/deploy-pages.yml`) triggered on pushes to `main` using `actions/checkout`, `actions/configure-pages`, `actions/upload-pages-artifact` (publishing `index.html` / static root), and `actions/deploy-pages` with `pages: write` and `id-token: write` permissions.
+Deployment is automated by [.github/workflows/deploy-pages.yml](../.github/workflows/deploy-pages.yml), triggered on pushes to `main` (and manual `workflow_dispatch`). It uses `actions/checkout@v4`, `actions/configure-pages@v5`, stages only `index.html` and `.nojekyll` into `_site/`, uploads with `actions/upload-pages-artifact@v3`, and publishes via `actions/deploy-pages@v4` with `pages: write` and `id-token: write` permissions.
 
 ---
 

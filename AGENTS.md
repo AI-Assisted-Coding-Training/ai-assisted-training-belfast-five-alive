@@ -19,7 +19,8 @@ This repository is the **static frontend** for **Planning Poker**, an agile esti
 
 | Path | Purpose |
 |---|---|
-| `index.html` | Single-file Planning Poker app (to be created once implementation begins) |
+| `index.html` | Single-file Planning Poker app (currently a static coming-soon placeholder page) |
+| `.github/workflows/deploy-pages.yml` | GitHub Actions workflow deploying `index.html` to GitHub Pages on pushes to `main` |
 | `AGENTS.md` | Session instructions loaded automatically for AI agents |
 | `README.md` | Project overview and getting started |
 | `docs/api-contract.md` | Authoritative backend WebSocket & `/health` contract |
