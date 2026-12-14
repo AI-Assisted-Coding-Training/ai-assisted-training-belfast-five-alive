@@ -1484,11 +1484,17 @@
       }
 
       async function handleCopyInviteLink() {
-        if (!appState.roomId) {
+        if (!appState.roomId || appState.phase !== 'room') {
           return;
         }
-        const inviteUrl = Core.buildShareableRoomUrl(window.location.href, appState.roomId);
+        const seq = appState.connectionSeq;
+        const roomId = appState.roomId;
+        const inviteUrl = Core.buildShareableRoomUrl(window.location.href, roomId);
         const copied = await copyTextWithFallback(inviteUrl);
+
+        if (seq !== appState.connectionSeq || appState.phase !== 'room' || appState.roomId !== roomId) {
+          return;
+        }
 
         if (copied) {
           dom.copyFallback.hidden = true;
@@ -1502,6 +1508,9 @@
 
           appState.copyResetTimer = window.setTimeout(() => {
             appState.copyResetTimer = null;
+            if (seq !== appState.connectionSeq || appState.phase !== 'room') {
+              return;
+            }
             dom.copyLinkBtn.textContent = 'Copy invite link';
             dom.copyLinkBtn.classList.remove('btn-copied');
             dom.copyLinkBtn.classList.add('btn-primary');
@@ -1513,6 +1522,51 @@
           dom.copyFallbackInput.select();
           announceRoom('Clipboard unavailable. Invite link shown for manual copy.');
         }
+      }
+
+      function handleBfcacheRestore() {
+        if (appState.phase === 'entry') {
+          return;
+        }
+        const lastRoomId = appState.roomId;
+        closeSocketCleanly('bfcache_restore');
+        resetCopyButtonState();
+
+        appState.roomId = null;
+        appState.userId = null;
+        appState.roomState = null;
+
+        setFieldError(dom.displayNameInput, dom.displayNameError, '');
+        setFieldError(dom.roomCodeInput, dom.roomCodeError, '');
+        setBanner(dom.roomErrorBanner, '');
+
+        const savedName = loadSavedDisplayName();
+        if (savedName) {
+          dom.displayNameInput.value = savedName;
+        }
+        updateDisplayNameCounter();
+
+        showView('entry');
+
+        if (lastRoomId) {
+          const check = Core.validateRoomCode(lastRoomId);
+          if (check.valid) {
+            dom.roomCodeInput.value = check.value;
+            setInviteMode(true, check.value);
+          } else {
+            dom.roomCodeInput.value = '';
+            setInviteMode(false, null);
+          }
+        } else {
+          dom.roomCodeInput.value = '';
+          setInviteMode(false, null);
+        }
+
+        setBanner(
+          dom.entryErrorBanner,
+          'Your previous session ended when leaving the page. Rejoin using the room code below.'
+        );
+        dom.entryHeading.focus();
       }
 
       function init() {
@@ -1548,7 +1602,7 @@
         });
 
         dom.displayNameInput.addEventListener('keydown', (event) => {
-          if (event.key !== 'Enter') {
+          if (event.isComposing || event.keyCode === 229 || event.key !== 'Enter') {
             return;
           }
           event.preventDefault();
@@ -1576,6 +1630,12 @@
 
         window.addEventListener('pagehide', () => {
           closeSocketCleanly('page_unload');
+        });
+
+        window.addEventListener('pageshow', (event) => {
+          if (event.persisted) {
+            handleBfcacheRestore();
+          }
         });
 
         showView('entry');
