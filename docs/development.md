@@ -88,19 +88,21 @@ Deployment is automated by [.github/workflows/deploy-pages.yml](../.github/workf
 
 ## 5. Workflows & Repository Skills
 
-Four project skills live under `.agents/skills/`:
+Five project skills live under `.agents/skills/`:
 
-1. **`backlog-assistant`** (`.agents/skills/backlog-assistant/SKILL.md`):
+1. **`implement`** (`.agents/skills/implement/SKILL.md`):
+   - Implements a GitHub Story end-to-end: fetches the ticket via `gh` CLI, checks readiness and blocking dependencies (`## Dependencies` `Blocked by #<N>` and native `blockedBy`), presents an AC-traceable development plan for user approval, creates a linked `feature/<000N>/<short-description>` branch (`gh issue develop`) and updates Project `#23` (`Status: In progress`, issue assignee), implements with durable tests (e.g. under `tests/`) where sensible, runs happy-path and edge/negative verifications with concrete evidence for user review, delegates PR creation to `create-pull-request` with an uncommented `Closes #<N>`, and verifies Project `#23` `Linked pull requests`, `Assignees`, and `Status` fields.
+2. **`backlog-assistant`** (`.agents/skills/backlog-assistant/SKILL.md`):
    - Create/refine Epics and Stories, break Epics into INVEST Draft Stories, and fetch/sync tickets with GitHub Issues & Project `#23`.
    - Local ticket markdowns belong in `.backlog/` (gitignored; only `.backlog/config.json` is tracked).
    - Never writes to GitHub without explicit user `approve`.
-2. **`create-pull-request`** (`.agents/skills/create-pull-request/SKILL.md`):
+3. **`create-pull-request`** (`.agents/skills/create-pull-request/SKILL.md`):
    - Creates GitHub PRs via `gh` CLI using the branch naming convention `feature/<xxxx>/<short-description>` (where `<xxxx>` is a numerical identifier).
    - Formats the PR body with a short description of what was implemented and a factual list of verifications already run against the branch.
-3. **`process-transcripts`** (`.agents/skills/process-transcripts/SKILL.md`):
+4. **`process-transcripts`** (`.agents/skills/process-transcripts/SKILL.md`):
    - Converts `.vtt`, `.docx`, or `.txt` files in `transcripts/in/` into summaries in `transcripts/out/` and archives originals to `transcripts/archive/`.
    - All contents of `transcripts/*/` are gitignored (only `.gitkeep` files are tracked).
-4. **`grilling`** (`.agents/skills/grilling/SKILL.md`):
+5. **`grilling`** (`.agents/skills/grilling/SKILL.md`):
    - Runs structured design-tree interview rounds to stress-test requirements or design choices before coding.
 
 ---
