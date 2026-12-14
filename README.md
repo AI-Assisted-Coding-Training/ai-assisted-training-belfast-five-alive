@@ -26,13 +26,16 @@ Preflight check: Copilot Chat must reply to `Hello`.
 
 | Path | Contents |
 |---|---|
-| `docs/` | Project documentation, including the [API contract](docs/api-contract.md) |
-| `.agents/skills/` | Agent skills |
-| `AGENTS.md` | Instructions for AI agents working in this repository |
+| `docs/` | Project documentation: [API contract](docs/api-contract.md) and [development & session onboarding guide](docs/development.md) |
+| `.agents/skills/` | Agent skills (`backlog-assistant`, `create-pull-request`, `process-transcripts`, `grilling`) |
+| `.backlog/` | Backlog project configuration ([config.json](.backlog/config.json)) and gitignored local ticket drafts |
+| `transcripts/` | Local meeting transcript input, summaries, and archive folders (contents gitignored) |
+| `AGENTS.md` | Instructions and quick context automatically loaded for AI agents |
 
 ## Deployment
 
-The application is built as a static site and deployed to GitHub Pages.
+The application is built as a static site and deployed to GitHub Pages via GitHub Actions:
+`https://ai-assisted-coding-training.github.io/ai-assisted-training-belfast-five-alive/`
 
 ## How we work
 
