@@ -27,7 +27,6 @@ Preflight check: Copilot Chat must reply to `Hello`.
 | Path | Contents |
 |---|---|
 | `index.html` | Single-file static Planning Poker frontend (room creation/joining via `?room=` links and live participant roster) |
-| `tests/` | Zero-dependency Node.js unit tests (`node --test tests/room-core.test.mjs`) for core logic in `index.html` |
 | `.github/workflows/` | GitHub Actions workflow ([deploy-pages.yml](.github/workflows/deploy-pages.yml)) publishing `index.html` to GitHub Pages |
 | `docs/` | Project documentation: [API contract](docs/api-contract.md), [development & session onboarding guide](docs/development.md), and [initial meeting summary](docs/meeting-summary.md) |
 | `.agents/skills/` | Agent skills (`backlog-assistant`, `create-pull-request`, `implement`, `process-transcripts`, `grilling`) |

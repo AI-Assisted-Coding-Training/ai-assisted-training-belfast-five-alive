@@ -11,8 +11,8 @@ As of Story `#5` ("Create and join estimation room via link"):
 - **Application code**: `index.html` hosts the live single-file WebSocket Planning Poker frontend (plain HTML, CSS, vanilla JS). Internally it separates pure helpers (`<script id="planning-poker-core">`, exposed as `window.PlanningPokerCore`) from DOM and WebSocket wiring (`<script id="planning-poker-app">`).
   - **Implemented**: Entry screen (create new room / join existing room), trimmed 1–32 char display name validation with `localStorage` persistence (`planningPoker.displayName`), auto-lowercased room code validation, `?room=<roomId>` URL sync relative to current path, connecting feedback with cancel, live WebSocket participant roster (`deck=fibonacci`, wholesale `state` replacement, `"You"` badge, deterministic fun adjective disambiguation for duplicate names), copy invite link with fallback, and clean leave-room disconnect.
   - **Upcoming stories**: Voting (`#6`), reveal/reset/auto-reveal (`#7`, `#10`), host role/handover UI (`#8`), suggested Fibonacci estimate (`#9`), Madam Fibonacci theme & animations (`#11`, `#12`), reconnect/error recovery (`#13`), and mobile/colour-blind hardening (`#14`).
-- **Automated unit tests**: `tests/room-core.test.mjs` runs via built-in Node test runner (`node --test tests/room-core.test.mjs`) with zero external dependencies, evaluating `PlanningPokerCore` directly from `index.html`.
-- **CI / Deployment workflow**: `.github/workflows/deploy-pages.yml` stages only `index.html` (plus `.nojekyll`) into `_site/` and deploys to GitHub Pages on pushes to `main` (or manual `workflow_dispatch`), so `tests/` is excluded from the published site.
+- **Local tests**: `tests/` is gitignored so ad-hoc or local Node/browser test scripts can live under `tests/` without being committed to the repository.
+- **CI / Deployment workflow**: `.github/workflows/deploy-pages.yml` uses a two-job (`build` → `deploy`) GitHub Pages workflow with Node 24-native actions, staging only `index.html` (plus `.nojekyll`) into `_site/` on pushes to `main` (or manual `workflow_dispatch`).
 - **Backlog**: Managed in GitHub Issues for `AI-Assisted-Coding-Training/ai-assisted-training-belfast-five-alive` and Shared GitHub Project `#23` ("Planning Poker").
 - **Live URLs**:
   - Frontend (GitHub Pages): `https://ai-assisted-coding-training.github.io/ai-assisted-training-belfast-five-alive/`
@@ -85,7 +85,7 @@ Repository GitHub Pages settings:
 - **Build type**: `workflow` (GitHub Actions)
 - **HTTPS**: Enforced (required for clean `wss://` usage and Clipboard API for copying invite links)
 
-Deployment is automated by [.github/workflows/deploy-pages.yml](../.github/workflows/deploy-pages.yml), triggered on pushes to `main` (and manual `workflow_dispatch`). It uses `actions/checkout@v4`, `actions/configure-pages@v5`, stages only `index.html` and `.nojekyll` into `_site/`, uploads with `actions/upload-pages-artifact@v3`, and publishes via `actions/deploy-pages@v4` with `pages: write` and `id-token: write` permissions.
+Deployment is automated by [.github/workflows/deploy-pages.yml](../.github/workflows/deploy-pages.yml), triggered on pushes to `main` (and manual `workflow_dispatch`). It separates `build` and `deploy` (`needs: build`) to avoid same-job artifact-indexing races, using Node 24-native actions: `actions/checkout@v7`, `actions/configure-pages@v6`, staging only `index.html` and `.nojekyll` into `_site/`, `actions/upload-pages-artifact@v5` (`include-hidden-files: true`), and `actions/deploy-pages@v5` with `pages: write` and `id-token: write` permissions.
 
 ---
 
@@ -112,13 +112,7 @@ Five project skills live under `.agents/skills/`:
 
 ## 6. Local Preview & Verification Checklist
 
-Run the zero-dependency unit tests (Node.js ≥ 18):
-
-```bash
-node --test tests/room-core.test.mjs
-```
-
-Because there is no build step, preview locally by serving the repo root over loopback-only HTTP (preferred over `file://` so URL query params, Clipboard API, and browser security policies behave realistically, while `--bind 127.0.0.1` avoids exposing gitignored `transcripts/` or `.backlog/` files on the local network):
+Because there is no build step, preview locally by serving the repo root over loopback-only HTTP (preferred over `file://` so URL query params, Clipboard API, and browser security policies behave realistically, while `--bind 127.0.0.1` avoids exposing gitignored `transcripts/`, `tests/`, or `.backlog/` files on the local network):
 
 ```bash
 python3 -m http.server 8000 --bind 127.0.0.1
