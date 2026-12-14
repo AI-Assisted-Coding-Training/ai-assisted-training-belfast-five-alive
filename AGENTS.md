@@ -25,6 +25,7 @@ This repository is the **static frontend** for **Planning Poker**, an agile esti
 | `README.md` | Project overview and getting started |
 | `docs/api-contract.md` | Authoritative backend WebSocket & `/health` contract |
 | `docs/development.md` | Session onboarding, integration gotchas, deployment, and test checklist |
+| `docs/meeting-summary.md` | Summary of the initial "Madam Fibonacci – Planning Poker" discovery meeting |
 | `.backlog/config.json` | GitHub Project `#23` metadata (local ticket files in `.backlog/` are gitignored) |
 | `transcripts/{in,out,archive}/` | Local transcript processing folders (contents gitignored) |
 | `.agents/skills/` | Repo skills (`backlog-assistant`, `create-pull-request`, `process-transcripts`, `grilling`) |
