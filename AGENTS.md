@@ -20,7 +20,7 @@ This repository is the **static frontend** for **Planning Poker**, an agile esti
 | Path | Purpose |
 |---|---|
 | `index.html` | Single-file Planning Poker app (room entry, `?room=` invite links, WebSocket live participant roster; `<script id="planning-poker-core">` pure helpers + `<script id="planning-poker-app">` UI/WS controller) |
-| `tests/` | Zero-dependency Node.js unit tests (`node --test tests/room-core.test.mjs`) exercising core logic extracted from `index.html` |
+| `tests/` | Local test scripts (gitignored; kept out of the repository) |
 | `.github/workflows/deploy-pages.yml` | GitHub Actions workflow deploying `index.html` to GitHub Pages on pushes to `main` |
 | `AGENTS.md` | Session instructions loaded automatically for AI agents |
 | `README.md` | Project overview and getting started |

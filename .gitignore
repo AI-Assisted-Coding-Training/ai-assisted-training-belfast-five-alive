@@ -5,6 +5,9 @@ node_modules/
 .backlog/**
 !.backlog/config.json
 
+# local tests (kept outside git)
+tests/
+
 # other
 .DS_Store
 
