@@ -6,10 +6,13 @@ This guide supplements [AGENTS.md](../AGENTS.md) and [docs/api-contract.md](./ap
 
 ## 1. Current Repository State
 
-As of initial template setup (update this section as milestones land):
+As of Story `#5` ("Create and join estimation room via link"):
 
-- **Application code**: `index.html` currently hosts a static coming-soon placeholder page (plain HTML, CSS, vanilla JS). The full WebSocket Planning Poker frontend will replace it in the same single `index.html` file.
-- **CI / Deployment workflow**: `.github/workflows/deploy-pages.yml` stages `index.html` (plus `.nojekyll`) into `_site/` and deploys to GitHub Pages on pushes to `main` (or manual `workflow_dispatch`).
+- **Application code**: `index.html` hosts the live single-file WebSocket Planning Poker frontend (plain HTML, CSS, vanilla JS). Internally it separates pure helpers (`<script id="planning-poker-core">`, exposed as `window.PlanningPokerCore`) from DOM and WebSocket wiring (`<script id="planning-poker-app">`).
+  - **Implemented**: Entry screen (create new room / join existing room), trimmed 1–32 char display name validation with `localStorage` persistence (`planningPoker.displayName`), auto-lowercased room code validation, `?room=<roomId>` URL sync relative to current path, connecting feedback with cancel, live WebSocket participant roster (`deck=fibonacci`, wholesale `state` replacement, `"You"` badge, deterministic fun adjective disambiguation for duplicate names), copy invite link with fallback, and clean leave-room disconnect.
+  - **Upcoming stories**: Voting (`#6`), reveal/reset/auto-reveal (`#7`, `#10`), host role/handover UI (`#8`), suggested Fibonacci estimate (`#9`), Madam Fibonacci theme & animations (`#11`, `#12`), reconnect/error recovery (`#13`), and mobile/colour-blind hardening (`#14`).
+- **Automated unit tests**: `tests/room-core.test.mjs` runs via built-in Node test runner (`node --test tests/room-core.test.mjs`) with zero external dependencies, evaluating `PlanningPokerCore` directly from `index.html`.
+- **CI / Deployment workflow**: `.github/workflows/deploy-pages.yml` stages only `index.html` (plus `.nojekyll`) into `_site/` and deploys to GitHub Pages on pushes to `main` (or manual `workflow_dispatch`), so `tests/` is excluded from the published site.
 - **Backlog**: Managed in GitHub Issues for `AI-Assisted-Coding-Training/ai-assisted-training-belfast-five-alive` and Shared GitHub Project `#23` ("Planning Poker").
 - **Live URLs**:
   - Frontend (GitHub Pages): `https://ai-assisted-coding-training.github.io/ai-assisted-training-belfast-five-alive/`
@@ -70,7 +73,7 @@ Always treat [docs/api-contract.md](./api-contract.md) as the source of truth. K
 | **Render spin-down & `1001`** | Backend is hosted on Render and may cold-start or restart with WS close code `1001` (`"server_shutdown"`). Show clear connecting/reconnecting feedback and retry with backoff. |
 | **`GET /health` has no CORS** | Do **not** `fetch()` `/health` from browser JS — CORS will block it. Rely on WebSocket connection state instead. |
 | **No `leave` message** | Leaving a room is simply closing the WebSocket (`ws.close()`). Suppress auto-reconnect when the user intentionally leaves. |
-| **XSS safety** | Both `users[].name` and `votes[id]` are arbitrary user strings. Always render via `textContent`, never `innerHTML`. |
+| **XSS safety & Render WAF** | Both `users[].name` and `votes[id]` are arbitrary user strings — always render via `textContent`, never `innerHTML`. Note that Render's edge proxy/WAF rejects WS upgrades with HTTP `403` if `name` contains common XSS event-handler patterns (e.g. `<img src=x onerror=...>`), while HTML tags such as `<b>Bob</b>` pass through; handle failed handshakes gracefully and still rely on `textContent`. |
 
 ---
 
@@ -108,6 +111,12 @@ Five project skills live under `.agents/skills/`:
 ---
 
 ## 6. Local Preview & Verification Checklist
+
+Run the zero-dependency unit tests (Node.js ≥ 18):
+
+```bash
+node --test tests/room-core.test.mjs
+```
 
 Because there is no build step, preview locally by serving the repo root over loopback-only HTTP (preferred over `file://` so URL query params, Clipboard API, and browser security policies behave realistically, while `--bind 127.0.0.1` avoids exposing gitignored `transcripts/` or `.backlog/` files on the local network):
 
