@@ -26,6 +26,8 @@ Preflight check: Copilot Chat must reply to `Hello`.
 
 | Path | Contents |
 |---|---|
+| `index.html` | Single-file static frontend (currently a coming-soon placeholder page) |
+| `.github/workflows/` | GitHub Actions workflow ([deploy-pages.yml](.github/workflows/deploy-pages.yml)) publishing `index.html` to GitHub Pages |
 | `docs/` | Project documentation: [API contract](docs/api-contract.md) and [development & session onboarding guide](docs/development.md) |
 | `.agents/skills/` | Agent skills (`backlog-assistant`, `create-pull-request`, `process-transcripts`, `grilling`) |
 | `.backlog/` | Backlog project configuration ([config.json](.backlog/config.json)) and gitignored local ticket drafts |
