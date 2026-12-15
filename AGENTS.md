@@ -19,7 +19,7 @@ This repository is the **static frontend** for **Planning Poker**, an agile esti
 
 | Path | Purpose |
 |---|---|
-| `index.html` | Single-file Madam Fibonacci app (room entry, `?room=` invites, live table with inline SVG avatars keyed by `user.id`; `<script id="planning-poker-core">` pure helpers + `<script id="planning-poker-app">` UI/WS controller) |
+| `index.html` | Single-file Madam Fibonacci app (room entry, `?room=` invites, host handover, live table with inline SVG avatars keyed by `user.id`; `<script id="planning-poker-core">` pure helpers + `<script id="planning-poker-app">` UI/WS controller) |
 | `tests/` | Local test scripts (gitignored; kept out of the repository) |
 | `.github/workflows/deploy-pages.yml` | GitHub Actions workflow deploying `index.html` to GitHub Pages on pushes to `main` |
 | `AGENTS.md` | Session instructions loaded automatically for AI agents |
@@ -41,6 +41,7 @@ Full details in [docs/api-contract.md](docs/api-contract.md). Key invariants:
 - **Server → Client**: `welcome` (`userId`) always precedes `state` (full snapshot: `hostId`, `revealed`, optional `deck`, `users[]`, `votes`). Always **replace** state on `state`, never merge. `votes` is `null` until `revealed === true`.
 - **Client → Server**: `vote` (`value` must be a **string**, 1–64 trimmed chars), `reveal` (host-only), `reset` (host-only). Closing the socket is the only way to leave.
 - **Host & Reconnect**: First joiner is host; on disconnect, oldest remaining `seq` is promoted. Reconnects join as brand-new users (no resume, no host reclaim). Handle close code `1001` (`"server_shutdown"`) by retrying after a short delay.
+- **Host UI**: Derive the badge and host panel from every snapshot's `hostId`. Announce changes only within a connection. Reveal and reset are disabled placeholders until Story `#7`.
 - **Health route**: `GET /health` sends **no CORS headers** — do not call it via cross-origin `fetch()` from the frontend.
 
 ## Repo Skills & Workflows
