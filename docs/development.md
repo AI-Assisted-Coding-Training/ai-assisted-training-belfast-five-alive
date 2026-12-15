@@ -91,10 +91,11 @@ Deployment is automated by [.github/workflows/deploy-pages.yml](../.github/workf
 
 ## 5. Workflows & Repository Skills
 
-Five project skills live under `.agents/skills/`:
+Six project skills live under `.agents/skills/`:
 
 1. **`implement`** (`.agents/skills/implement/SKILL.md`):
    - Implements a GitHub Story end-to-end: fetches the ticket via `gh` CLI, checks readiness and blocking dependencies (`## Dependencies` `Blocked by #<N>` and native `blockedBy`), presents an AC-traceable development plan for user approval, creates a linked `feature/<000N>/<short-description>` branch (`gh issue develop`) and updates Project `#23` (`Status: In progress`, issue assignee), implements with durable tests (e.g. under `tests/`) where sensible, runs happy-path and edge/negative verifications with concrete evidence for user review, delegates PR creation to `create-pull-request` with an uncommented `Closes #<N>`, and verifies Project `#23` `Linked pull requests`, `Assignees`, and `Status` fields.
+   - Before final verification and user review, a read-only `code-review` subagent reviews the implementation. [Step 4.3](../.agents/skills/implement/SKILL.md#43-independent-subagent-review-required) uses Astra 6.3 (medium) by default or Gemini Neon (high) when Astra implemented the ticket. The user receives the findings and fixes alongside verification evidence and still approves PR creation.
 2. **`backlog-assistant`** (`.agents/skills/backlog-assistant/SKILL.md`):
    - Create/refine Epics and Stories, break Epics into INVEST Draft Stories, and fetch/sync tickets with GitHub Issues & Project `#23`.
    - Local ticket markdowns belong in `.backlog/` (gitignored; only `.backlog/config.json` is tracked).
@@ -107,6 +108,9 @@ Five project skills live under `.agents/skills/`:
    - All contents of `transcripts/*/` are gitignored (only `.gitkeep` files are tracked).
 5. **`grilling`** (`.agents/skills/grilling/SKILL.md`):
    - Runs structured design-tree interview rounds to stress-test requirements or design choices before coding.
+6. **[`code-review`](../.agents/skills/code-review/SKILL.md)**:
+   - Reviews a story, branch, PR or local change without editing it. Use it directly or as the independent reviewer in `implement`.
+   - Checks the story against its parent epic and the goal of a visually rich Madam Fibonacci experience. Reports concrete defects separately from suggestions for more expressive graphics and animation, with attention to mobile layouts, accessibility and reduced motion.
 
 ---
 
