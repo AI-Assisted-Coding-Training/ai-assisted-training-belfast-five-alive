@@ -38,9 +38,15 @@ Preflight check: Copilot Chat must reply to `Hello`.
 
 The room works on screens as narrow as 360px. Use Tab and Shift+Tab to move between controls, Enter or Space to choose a card, and Space to toggle auto-reveal. A checkmark identifies your choice. At the table, an open circle means **Waiting** and a solid diamond means **Voted**. Screen readers receive room changes, results and updated suggestions without exposing anyone's vote before reveal.
 
+## Midnight Menagerie (visual experiment)
+
+The night sky moves behind the lobby and table. Look for the moths around the crystal and the jewelled spider on the frame. A comet follows each new card choice to your crystal **only in your tab**. Other players just see that you voted.
+
+Select **Quiet mode** above the table or lobby to stop motion in that tab. It stays on through room changes until you reload. If your device requests reduced motion, the scene stays still automatically.
+
 ## Crystal ball reveal
 
-Each seat's crystal ball glows when a vote is cast, including Skip. On manual or automatic reveal, the balls pop open to show each score, **Skipped** or **No vote**. If at least two people chose a score and all scores match, a burst of stars celebrates unanimous consensus. With reduced motion enabled, results and the consensus message appear instantly without animation.
+Each seat's crystal ball glows when a vote is cast, including Skip. On manual or automatic reveal, a wave of light sweeps the table and the balls pop open to show each score, **Skipped** or **No vote**. If at least two people chose a score and all scores match, the sky turns gold and fireworks celebrate unanimous consensus. With motion off, results and the consensus message appear instantly.
 
 ## Suggested estimate
 
