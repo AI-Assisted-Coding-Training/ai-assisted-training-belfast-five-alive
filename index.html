@@ -176,6 +176,7 @@
       margin-bottom: 18px;
       font-size: 0.94rem;
       border: 1px solid transparent;
+      overflow-wrap: anywhere;
     }
 
     .banner-error {
@@ -188,7 +189,6 @@
       background: var(--bg-highlight);
       color: var(--text-primary);
       border-color: var(--accent-soft);
-      overflow-wrap: anywhere;
     }
 
     .banner-invite code {
@@ -444,6 +444,24 @@
     }
 
     /* Room view */
+    .room-feedback {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .room-feedback span {
+      flex: 1 1 220px;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      #room-error-banner[hidden] {
+        opacity: 0;
+        transition: opacity 250ms, display 250ms allow-discrete;
+      }
+    }
+
     .room-topbar {
       display: flex;
       flex-wrap: wrap;
@@ -457,6 +475,7 @@
 
     .room-meta-label {
       display: block;
+      margin-bottom: 8px;
       font-size: 0.8rem;
       font-weight: 600;
       text-transform: uppercase;
@@ -948,7 +967,10 @@
 
       <!-- View 3: Room Screen -->
       <section id="room-view" class="card" aria-labelledby="room-heading" hidden>
-        <div id="room-error-banner" class="banner banner-error" role="alert" hidden></div>
+        <div id="room-error-banner" class="banner banner-error room-feedback" hidden>
+          <span id="room-error-message" role="alert"></span>
+          <button id="dismiss-error-btn" class="btn btn-secondary" type="button">Dismiss</button>
+        </div>
 
         <div class="room-topbar">
           <div>
@@ -971,6 +993,11 @@
             Clipboard access was blocked — copy this invite link manually:
           </label>
           <input id="copy-fallback-input" class="text-input mono" type="text" readonly>
+        </div>
+
+        <div class="banner banner-invite room-feedback">
+          <span id="connection-status" role="status"></span>
+          <button id="reconnect-btn" class="btn btn-secondary" type="button" hidden>Reconnect now</button>
         </div>
 
         <section class="voting-panel" aria-labelledby="vote-heading">
@@ -1074,6 +1101,9 @@
         ROOM_CODE_MAX: 128,
         ROOM_CODE_REGEX: /^[a-z0-9]{4,32}(-[a-z0-9]{4,32})*$/,
         COPY_FEEDBACK_MS: 2500,
+        JOIN_TIMEOUT_MS: 60000,
+        NOTICE_MS: 10000,
+        MAX_RETRY_MS: 15000,
         SLUG_ALPHABET: 'abcdefghijklmnopqrstuvwxyz0123456789',
         SLUG_SEGMENTS: 2,
         SLUG_SEGMENT_LENGTH: 4,
@@ -1381,6 +1411,10 @@
         roomErrorBanner: document.getElementById('room-error-banner'),
         handoverBanner: document.getElementById('handover-banner'),
         hostPanel: document.getElementById('host-panel'),
+        roomErrorMessage: document.getElementById('room-error-message'),
+        dismissErrorBtn: document.getElementById('dismiss-error-btn'),
+        connectionStatus: document.getElementById('connection-status'),
+        reconnectBtn: document.getElementById('reconnect-btn'),
         copyLinkBtn: document.getElementById('copy-link-btn'),
         copyFallback: document.getElementById('copy-fallback'),
         copyFallbackInput: document.getElementById('copy-fallback-input'),
@@ -1404,6 +1438,15 @@
         votingLocked: false,
         ws: null,
         connectionSeq: 0,
+        connectionStatus: 'idle',
+        hasJoined: false,
+        retryCount: 0,
+        retryTimer: null,
+        joinTimer: null,
+        noticeTimer: null,
+        errorTimer: null,
+        errorFrame: null,
+        roomError: '',
         intentionalClose: false,
         copyResetTimer: null,
         handoverTimer: null,
@@ -1552,10 +1595,13 @@
       }
 
       function renderVoting() {
-        const locked = appState.votingLocked;
-        const hint = locked
-          ? 'Voting is locked until the next round.'
-          : 'Pick a card or skip. Your choice is private and can change until reveal.';
+        const disconnected = appState.roomState === null;
+        const locked = disconnected || appState.votingLocked;
+        const hint = disconnected
+          ? 'Voting is unavailable until you reconnect.'
+          : locked
+            ? 'Voting is locked until the next round.'
+            : 'Pick a card or skip. Your choice is private and can change until reveal.';
         if (dom.voteHint.textContent !== hint) {
           dom.voteHint.textContent = hint;
           dom.voteHint.classList.toggle('is-locked', locked);
@@ -1569,17 +1615,17 @@
       function handleVote(event) {
         const { phase, ws, votingLocked } = appState;
         const value = event.currentTarget.value;
-        if (phase !== 'room' || votingLocked || value === activeVote()) {
+        if (phase !== 'room' || appState.connectionStatus !== 'connected' || votingLocked || value === activeVote()) {
           return;
         }
         if (ws?.readyState !== WebSocket.OPEN) {
-          setBanner(dom.roomErrorBanner, 'Cannot send your vote. You are not connected.');
+          showRoomError('Cannot send your vote. You are not connected.');
           return;
         }
 
         ws.send(JSON.stringify({ type: 'vote', value }));
         appState.pendingVotes.push(value);
-        setBanner(dom.roomErrorBanner, '');
+        dismissRoomError();
         renderVoting();
       }
 
@@ -1678,8 +1724,8 @@
         if (previousState && previousState.hostId !== hostId) {
           clearHandover();
           if (isHost && ['Only the host can reveal votes', 'Only the host can reset votes']
-            .includes(dom.roomErrorBanner.textContent)) {
-            setBanner(dom.roomErrorBanner, '');
+            .includes(appState.roomError)) {
+            dismissRoomError();
           }
           const host = participants.find((participant) => participant.id === hostId);
           if (host) {
@@ -1720,18 +1766,101 @@
         }
       }
 
-      function closeSocketCleanly(reason) {
-        appState.intentionalClose = true;
+      function dismissRoomError() {
+        appState.roomError = '';
+        window.clearTimeout(appState.errorTimer);
+        window.cancelAnimationFrame(appState.errorFrame);
+        if (document.activeElement === dom.dismissErrorBtn) {
+          dom.roomHeading.focus();
+        }
+        dom.roomErrorBanner.hidden = true;
+      }
+
+      function showRoomError(message) {
+        appState.roomError = message;
+        window.clearTimeout(appState.errorTimer);
+        window.cancelAnimationFrame(appState.errorFrame);
+        dom.roomErrorBanner.hidden = false;
+        // Refresh the live region even when the server repeats the same error.
+        dom.roomErrorMessage.textContent = '';
+        appState.errorFrame = window.requestAnimationFrame(() => {
+          dom.roomErrorMessage.textContent = message;
+        });
+        appState.errorTimer = window.setTimeout(() => {
+          if (document.activeElement !== dom.dismissErrorBtn) {
+            dismissRoomError();
+          }
+        }, CONFIG.NOTICE_MS);
+      }
+
+      function setConnectionStatus(status, message) {
+        appState.connectionStatus = status;
+        dom.connectionStatus.textContent = message;
+        dom.reconnectBtn.hidden = status !== 'disconnected' && status !== 'reconnecting';
+        dom.reconnectBtn.disabled = status !== 'disconnected';
+      }
+
+      function clearConnection(reason) {
+        window.clearTimeout(appState.retryTimer);
+        window.clearTimeout(appState.joinTimer);
+        window.clearTimeout(appState.noticeTimer);
+        dismissRoomError();
+        resetCopyButtonState();
         appState.connectionSeq += 1;
         const socket = appState.ws;
         appState.ws = null;
+        appState.userId = null;
+        appState.roomState = null;
+        appState.confirmedVote = null;
+        appState.pendingVotes.length = 0;
+        appState.votingLocked = false;
         if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
-          try {
-            socket.close(1000, reason);
-          } catch {
-            // Ignore close errors if socket already closed
-          }
+          socket.close(1000, reason);
         }
+      }
+
+      function closeSocketCleanly(reason) {
+        appState.intentionalClose = true;
+        clearConnection(reason);
+        appState.hasJoined = false;
+        appState.retryCount = 0;
+        setConnectionStatus('idle', '');
+      }
+
+      function scheduleReconnect(code) {
+        clearConnection('connection_lost');
+        clearHandover();
+        dom.hostPanel.hidden = true;
+        if (document.activeElement.matches('.vote-card')) {
+          dom.roomHeading.focus();
+        }
+        renderVoting();
+        renderParticipants([], null, false);
+        if (appState.phase === 'connecting') {
+          dom.roomHeading.textContent = appState.roomId;
+          showView('room');
+          dom.roomHeading.focus();
+        }
+
+        const base = Math.min(CONFIG.MAX_RETRY_MS, 1000 * 2 ** appState.retryCount);
+        const delay = Math.round(base * (0.9 + Math.random() * 0.1));
+        appState.retryCount += 1;
+        const reason = code === 1001 ? 'Disconnected. The server may be restarting.' : 'Disconnected.';
+        const seconds = Math.round(base / 1000);
+        setConnectionStatus('disconnected', `${reason} Reconnecting in about ${seconds} second${seconds === 1 ? '' : 's'}…`);
+        appState.retryTimer = window.setTimeout(reconnectNow, delay);
+      }
+
+      function reconnectNow() {
+        if (appState.intentionalClose || appState.connectionStatus !== 'disconnected') {
+          return;
+        }
+        window.clearTimeout(appState.retryTimer);
+        if (document.activeElement === dom.reconnectBtn) {
+          dom.roomHeading.focus();
+        }
+        setConnectionStatus('reconnecting', 'Reconnecting to the room…');
+        openSocket();
       }
 
       function connectToRoom(roomId, displayName) {
@@ -1740,47 +1869,63 @@
         updateDisplayNameCounter();
 
         setBanner(dom.entryErrorBanner, '');
-        setBanner(dom.roomErrorBanner, '');
         setFieldError(dom.displayNameInput, dom.displayNameError, '');
         setFieldError(dom.roomCodeInput, dom.roomCodeError, '');
-        resetCopyButtonState();
 
         closeSocketCleanly('switching_room');
 
         const shareableUrl = Core.buildShareableRoomUrl(window.location.href, roomId);
         window.history.replaceState(null, '', shareableUrl);
 
-        appState.connectionSeq += 1;
-        const seq = appState.connectionSeq;
         appState.intentionalClose = false;
         appState.roomId = roomId;
         appState.displayName = displayName;
-        appState.userId = null;
-        appState.roomState = null;
-        appState.confirmedVote = null;
-        appState.pendingVotes = [];
 
         dom.connectingRoomCode.textContent = roomId;
+        setConnectionStatus('connecting', 'Connecting to room…');
         showView('connecting');
         dom.connectingHeading.focus();
+        openSocket();
+      }
 
+      function openSocket() {
+        const seq = appState.connectionSeq;
         const wsUrl = Core.buildWebSocketUrl(CONFIG.WS_ENDPOINT, {
-          roomId,
-          displayName,
-          deck: CONFIG.DEFAULT_DECK,
+          roomId: appState.roomId,
+          displayName: appState.displayName,
         });
+
+        let opened = false;
+        function handleFailure(code) {
+          if (seq !== appState.connectionSeq || appState.intentionalClose) {
+            return;
+          }
+          // Browsers hide the HTTP status of rejected WebSocket upgrades.
+          if (!opened && appState.connectionStatus === 'connecting') {
+            handleCancelConnect();
+            setBanner(dom.entryErrorBanner, 'Could not join. The room may be full or the server may still be starting. Check your connection and try again.');
+            return;
+          }
+          scheduleReconnect(code);
+        }
 
         let socket;
         try {
           socket = new WebSocket(wsUrl);
-        } catch {
-          appState.roomId = null;
-          showView('entry');
-          setBanner(dom.entryErrorBanner, 'Could not start a connection to the estimation server.');
+        } catch (error) {
+          if (!(error instanceof DOMException)) {
+            throw error;
+          }
+          handleFailure();
           return;
         }
 
         appState.ws = socket;
+        appState.joinTimer = window.setTimeout(handleFailure, CONFIG.JOIN_TIMEOUT_MS);
+        socket.addEventListener('open', () => {
+          opened = true;
+        });
+        socket.addEventListener('close', (event) => handleFailure(event.code));
 
         socket.addEventListener('message', (event) => {
           if (seq !== appState.connectionSeq) {
@@ -1803,15 +1948,26 @@
             return;
           }
 
-          if (msg.type === 'state') {
+          if (msg.type === 'state' && appState.userId !== null) {
             const previousState = appState.roomState;
             appState.roomState = Core.replaceRoomState(msg);
             syncVoting(previousState);
-
             renderRoomView(previousState);
-            if (appState.phase !== 'room') {
+            if (appState.connectionStatus !== 'connected') {
+              window.clearTimeout(appState.joinTimer);
+              appState.retryCount = 0;
+              const recovered = appState.hasJoined;
+              appState.hasJoined = true;
               showView('room');
-              dom.roomHeading.focus();
+              setConnectionStatus('connected', 'Connected');
+              if (recovered) {
+                dom.connectionStatus.textContent = 'Reconnected as a new participant. Your previous vote and host status were not carried over.';
+                appState.noticeTimer = window.setTimeout(() => {
+                  dom.connectionStatus.textContent = 'Connected';
+                }, CONFIG.NOTICE_MS);
+              } else {
+                dom.roomHeading.focus();
+              }
             } else {
               announceRosterChange(previousState, appState.roomState);
             }
@@ -1823,49 +1979,16 @@
               if (msg.message === 'Voting is locked until reset') {
                 appState.pendingVotes.length = 0;
                 appState.votingLocked = true;
-              } else {
-                if (['Invalid vote message', 'Rate limit exceeded', 'Internal error'].includes(msg.message)) {
-                  appState.pendingVotes.shift();
-                }
-                setBanner(dom.roomErrorBanner, msg.message);
+              } else if (['Invalid vote message', 'Rate limit exceeded', 'Internal error'].includes(msg.message)) {
+                appState.pendingVotes.shift();
               }
+              showRoomError(msg.message);
               renderVoting();
             } else {
+              handleCancelConnect();
               setBanner(dom.entryErrorBanner, msg.message);
             }
           }
-        });
-
-        socket.addEventListener('close', () => {
-          if (seq !== appState.connectionSeq) {
-            return;
-          }
-          appState.ws = null;
-
-          if (appState.intentionalClose) {
-            return;
-          }
-
-          const wasConnecting = appState.phase === 'connecting';
-          const lastRoomId = appState.roomId;
-
-          appState.userId = null;
-          appState.roomState = null;
-          resetCopyButtonState();
-          showView('entry');
-
-          if (lastRoomId) {
-            dom.roomCodeInput.value = lastRoomId;
-            setInviteMode(true, lastRoomId);
-          }
-
-          setBanner(
-            dom.entryErrorBanner,
-            wasConnecting
-              ? 'Could not connect to the room. Please check your connection and try again.'
-              : 'You were disconnected from the room. You can rejoin using the room code below.'
-          );
-          dom.entryHeading.focus();
         });
       }
 
@@ -1910,8 +2033,6 @@
       function handleCancelConnect() {
         const attemptedRoom = appState.roomId;
         closeSocketCleanly('connect_cancelled');
-        appState.userId = null;
-        appState.roomState = null;
         showView('entry');
 
         if (attemptedRoom) {
@@ -1923,11 +2044,8 @@
 
       function handleLeaveRoom() {
         closeSocketCleanly('user_left');
-        resetCopyButtonState();
 
         appState.roomId = null;
-        appState.userId = null;
-        appState.roomState = null;
 
         window.history.replaceState(null, '', Core.buildCleanEntryUrl(window.location.href));
 
@@ -1935,7 +2053,6 @@
         setFieldError(dom.roomCodeInput, dom.roomCodeError, '');
         setFieldError(dom.displayNameInput, dom.displayNameError, '');
         setBanner(dom.entryErrorBanner, '');
-        setBanner(dom.roomErrorBanner, '');
         setInviteMode(false, null);
 
         const savedName = loadSavedDisplayName();
@@ -2024,15 +2141,11 @@
         }
         const lastRoomId = appState.roomId;
         closeSocketCleanly('bfcache_restore');
-        resetCopyButtonState();
 
         appState.roomId = null;
-        appState.userId = null;
-        appState.roomState = null;
 
         setFieldError(dom.displayNameInput, dom.displayNameError, '');
         setFieldError(dom.roomCodeInput, dom.roomCodeError, '');
-        setBanner(dom.roomErrorBanner, '');
 
         const savedName = loadSavedDisplayName();
         if (savedName) {
@@ -2120,10 +2233,18 @@
         dom.joinRoomForm.addEventListener('submit', handleJoinRoom);
         dom.cancelConnectBtn.addEventListener('click', handleCancelConnect);
         dom.leaveRoomBtn.addEventListener('click', handleLeaveRoom);
+        dom.reconnectBtn.addEventListener('click', reconnectNow);
+        dom.dismissErrorBtn.addEventListener('click', dismissRoomError);
         dom.copyLinkBtn.addEventListener('click', handleCopyInviteLink);
         for (const card of dom.voteCards) {
           card.addEventListener('click', handleVote);
         }
+
+        window.addEventListener('offline', () => {
+          if (appState.connectionStatus === 'connected' || appState.connectionStatus === 'reconnecting') {
+            scheduleReconnect();
+          }
+        });
 
         window.addEventListener('pagehide', () => {
           closeSocketCleanly('page_unload');

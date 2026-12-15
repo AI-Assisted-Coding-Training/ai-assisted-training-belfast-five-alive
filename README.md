@@ -34,6 +34,10 @@ Preflight check: Copilot Chat must reply to `Hello`.
 | `transcripts/` | Local meeting transcript input, summaries, and archive folders (contents gitignored) |
 | `AGENTS.md` | Instructions and quick context automatically loaded for AI agents |
 
+## Connection recovery
+
+If you lose your connection, the room retries automatically. Choose **Reconnect now** to retry sooner or **Leave room** to stop. Rejoining starts a fresh session: previous votes and host status do not carry over. If you cannot join initially, check your connection and try again later; the room may be full or the service may still be starting.
+
 ## Deployment
 
 The application is built as a static site and deployed to GitHub Pages via GitHub Actions:
