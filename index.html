@@ -60,6 +60,7 @@
       position: absolute;
       left: -9999px;
       top: 12px;
+      min-height: 44px;
       z-index: 100;
       padding: 10px 16px;
       border-radius: var(--radius-sm);
@@ -183,6 +184,7 @@
       background: var(--danger-bg);
       color: var(--danger);
       border-color: var(--danger-border);
+      border-inline-start: 5px double;
     }
 
     .banner-invite {
@@ -229,14 +231,14 @@
 
     .text-input {
       width: 100%;
+      min-height: 44px;
       padding: 11px 13px;
       font-family: var(--font-sans);
       font-size: 1rem;
       color: var(--text-primary);
       background: var(--bg-surface);
-      border: 1.5px solid var(--border-default);
+      border: 1.5px solid var(--border-strong);
       border-radius: var(--radius-md);
-      transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
     .text-input::placeholder {
@@ -244,7 +246,7 @@
     }
 
     .text-input:hover {
-      border-color: var(--border-strong);
+      border-color: var(--text-secondary);
     }
 
     .text-input:focus {
@@ -340,6 +342,8 @@
       display: inline-flex;
       align-items: center;
       justify-content: center;
+      min-width: 44px;
+      min-height: 44px;
       gap: 8px;
       padding: 11px 18px;
       border-radius: var(--radius-md);
@@ -348,11 +352,12 @@
       font-weight: 600;
       cursor: pointer;
       border: 1.5px solid transparent;
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
     .btn:disabled {
-      opacity: 0.6;
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      border: 1.5px dashed var(--border-strong);
       cursor: not-allowed;
     }
 
@@ -455,7 +460,16 @@
       flex: 1 1 220px;
     }
 
+    .room-feedback:has(#reconnect-btn:not([hidden])) {
+      border-style: dashed;
+    }
+
     @media (prefers-reduced-motion: no-preference) {
+      .text-input,
+      .btn:enabled {
+        transition: border-color 0.15s ease;
+      }
+
       #room-error-banner[hidden] {
         opacity: 0;
         transition: opacity 250ms, display 250ms allow-discrete;
@@ -572,12 +586,6 @@
       font-variant-numeric: tabular-nums;
     }
 
-    .host-panel .btn:disabled {
-      background: var(--bg-surface);
-      color: var(--text-muted);
-      border-color: var(--border-default);
-    }
-
     .host-panel p {
       margin: 4px 0 12px;
       color: var(--text-secondary);
@@ -600,6 +608,10 @@
       height: 20px;
       accent-color: var(--accent);
       cursor: pointer;
+    }
+
+    .auto-reveal input:not(:checked, :focus-visible) {
+      outline: 1px solid var(--border-strong);
     }
 
     .handover-banner {
@@ -654,13 +666,13 @@
 
     .vote-deck {
       display: grid;
-      grid-template-columns: repeat(8, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 10px;
     }
 
     .vote-card {
       position: relative;
-      min-height: 88px;
+      min-height: 76px;
       padding: 0;
       border: 2px solid #cbb9ef;
       border-radius: var(--radius-md);
@@ -710,8 +722,13 @@
     }
 
     .vote-card:disabled {
-      opacity: 0.75;
+      opacity: 0.9;
+      box-shadow: none;
       cursor: not-allowed;
+    }
+
+    .vote-card:disabled::before {
+      display: none;
     }
 
     @media (prefers-reduced-motion: no-preference) {
@@ -724,13 +741,13 @@
       }
     }
 
-    @media (max-width: 600px) {
+    @media (min-width: 601px) {
       .vote-deck {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: repeat(8, minmax(0, 1fr));
       }
 
       .vote-card {
-        min-height: 76px;
+        min-height: 88px;
       }
     }
 
@@ -931,6 +948,22 @@
       font-weight: 600;
     }
 
+    .seat-status:not(.is-revealed) .seat-result::before {
+      content: "";
+      display: inline-block;
+      width: 0.65em;
+      height: 0.65em;
+      margin-right: 0.45em;
+      border: 2px solid;
+      border-radius: 50%;
+    }
+
+    .seat-status.has-voted:not(.is-revealed) .seat-result::before {
+      background: currentColor;
+      border-radius: 0;
+      transform: rotate(45deg);
+    }
+
     .has-voted .crystal-globe {
       filter: drop-shadow(0 0 6px #64eedd);
     }
@@ -1031,12 +1064,13 @@
       }
 
       .join-row .btn,
-      .room-controls .btn {
+      .room-controls {
         width: 100%;
       }
 
-      .room-controls {
-        width: 100%;
+      .room-controls .btn {
+        flex: 1 1 120px;
+        padding-inline: 8px;
       }
     }
   </style>
@@ -1256,17 +1290,16 @@
           <div id="handover-banner" class="banner handover-banner" hidden></div>
         </div>
 
-        <div aria-live="polite" aria-atomic="true">
-          <section id="round-summary" class="round-summary" aria-labelledby="summary-heading" hidden>
-            <div class="suggestion">
-              <h3 id="summary-heading" class="roster-title"></h3>
-              <span id="suggestion-score" class="suggestion-score"></span>
-              <p id="suggestion-note"></p>
-              <p id="trim-note" hidden></p>
-            </div>
-            <ul id="vote-breakdown" class="vote-breakdown" aria-label="Vote counts"></ul>
-          </section>
-        </div>
+        <div id="round-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+        <section id="round-summary" class="round-summary" aria-labelledby="summary-heading" hidden>
+          <div class="suggestion">
+            <h3 id="summary-heading" class="roster-title"></h3>
+            <span id="suggestion-score" class="suggestion-score"></span>
+            <p id="suggestion-note"></p>
+            <p id="trim-note" hidden></p>
+          </div>
+          <ul id="vote-breakdown" class="vote-breakdown" aria-label="Vote counts"></ul>
+        </section>
 
         <div class="roster-header">
           <h3 class="roster-title">Participants</h3>
@@ -1753,6 +1786,7 @@
         revealBtn: document.getElementById('reveal-btn'),
         resetBtn: document.getElementById('reset-btn'),
         roundStatus: document.getElementById('round-status'),
+        roundAnnouncement: document.getElementById('round-announcement'),
         roundSummary: document.getElementById('round-summary'),
         summaryHeading: document.getElementById('summary-heading'),
         suggestionScore: document.getElementById('suggestion-score'),
@@ -1911,6 +1945,9 @@
         dom.copyLinkBtn.textContent = 'Copy invite link';
         dom.copyLinkBtn.classList.remove('btn-copied');
         dom.copyLinkBtn.classList.add('btn-primary');
+        if (document.activeElement === dom.copyFallbackInput) {
+          dom.roomHeading.focus();
+        }
         dom.copyFallback.hidden = true;
       }
 
@@ -2060,6 +2097,8 @@
       }
 
       function clearRoundSummary() {
+        if (dom.roundSummary.hidden) return;
+        dom.roundAnnouncement.textContent = '';
         dom.roundSummary.hidden = true;
         dom.suggestionScore.textContent = '';
         dom.summaryHeading.textContent = '';
@@ -2075,6 +2114,9 @@
         }
 
         const { estimate, trimmed, counts, skipped, missing, other } = Core.summarizeVotes(users, votes);
+        const firstResult = dom.roundSummary.hidden;
+        const previousScore = dom.suggestionScore.textContent;
+        const previousNote = dom.suggestionNote.textContent;
         dom.suggestionScore.hidden = estimate === null;
         dom.suggestionScore.textContent = estimate ?? '';
         dom.summaryHeading.textContent = estimate === null ? 'No suggested estimate' : 'Suggested estimate';
@@ -2102,6 +2144,12 @@
         if (other) addCount('Other', other);
         dom.voteBreakdown.replaceChildren(...items);
         dom.roundSummary.hidden = false;
+        if (firstResult || previousScore !== dom.suggestionScore.textContent || previousNote !== dom.suggestionNote.textContent) {
+          const result = estimate === null
+            ? `No suggested estimate. ${dom.suggestionNote.textContent}`
+            : `Suggested estimate: ${estimate}.`;
+          dom.roundAnnouncement.textContent = firstResult ? `Votes revealed. ${result}` : result;
+        }
       }
 
       function createAvatar(userId) {
@@ -2246,6 +2294,9 @@
         renderParticipants(participants, hostId, revealed, votes, opening);
         renderConsensus(Core.unanimousScore(appState.roomState), opening);
 
+        if (previousState) {
+          announceRosterChange(previousState.users, participants);
+        }
         if (previousState && previousState.hostId !== hostId) {
           clearHandover();
           if (isHost && ['Only the host can reveal votes', 'Only the host can reset votes']
@@ -2262,12 +2313,9 @@
         }
       }
 
-      function announceRosterChange(prevState, nextState) {
-        if (!prevState) {
-          return;
-        }
-        const prevMap = new Map(prevState.users.map((u) => [u.id, u.name]));
-        const nextMap = new Map(nextState.users.map((u) => [u.id, u.name]));
+      function announceRosterChange(previousUsers, participants) {
+        const prevMap = new Map(Core.disambiguateParticipants(previousUsers).map((u) => [u.id, u.displayLabel]));
+        const nextMap = new Map(participants.map((u) => [u.id, u.displayLabel]));
 
         const joined = [];
         for (const [id, name] of nextMap) {
@@ -2287,7 +2335,7 @@
         } else if (left.length === 1 && joined.length === 0) {
           announceRoom(`${left[0]} left the room.`);
         } else if (joined.length > 0 || left.length > 0) {
-          announceRoom(`Participant list updated. ${nextState.users.length} in room.`);
+          announceRoom(`Participant list updated. ${participants.length} in room.`);
         }
       }
 
@@ -2508,8 +2556,6 @@
               } else {
                 dom.roomHeading.focus();
               }
-            } else {
-              announceRosterChange(previousState, appState.roomState);
             }
             return;
           }
@@ -2621,6 +2667,7 @@
           }
         }
 
+        const focused = document.activeElement;
         const textarea = document.createElement('textarea');
         textarea.value = text;
         textarea.setAttribute('readonly', '');
@@ -2637,6 +2684,9 @@
           copied = false;
         }
         document.body.removeChild(textarea);
+        if (copied && focused === dom.copyLinkBtn) {
+          dom.copyLinkBtn.focus();
+        }
         return copied;
       }
 
