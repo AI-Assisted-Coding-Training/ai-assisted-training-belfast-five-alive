@@ -34,6 +34,10 @@ Preflight check: Copilot Chat must reply to `Hello`.
 | `transcripts/` | Local meeting transcript input, summaries, and archive folders (contents gitignored) |
 | `AGENTS.md` | Instructions and quick context automatically loaded for AI agents |
 
+## Suggested estimate
+
+After reveal, everyone sees the vote counts and a suggested Fibonacci score. With three or more numeric votes, the app leaves out one lowest and one highest score before averaging. It rounds to the nearest card, choosing the higher card on a tie. Skips and non-voters don't affect the average. The suggestion updates if someone leaves. Your team can always agree on a different score.
+
 ## Connection recovery
 
 If you lose your connection, the room retries automatically. Choose **Reconnect now** to retry sooner or **Leave room** to stop. Rejoining starts a fresh session: previous votes and host status do not carry over. If you cannot join initially, check your connection and try again later; the room may be full or the service may still be starting.
