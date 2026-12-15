@@ -735,12 +735,41 @@
     }
 
     .roster-header {
+      position: relative;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: center;
       gap: 12px;
       margin-bottom: 14px;
+    }
+
+    .roster-header > :not(.magic-burst) {
+      z-index: 2;
+    }
+
+    .consensus:not(:empty) {
+      padding: 4px 14px;
+      border: 1px solid var(--accent);
+      border-radius: 999px;
+      color: var(--accent-hover);
+      background: linear-gradient(110deg, #41265f, #693459, #41265f);
+      box-shadow: 0 0 18px #ffda8a33;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .consensus:empty {
+      position: absolute;
+    }
+
+    .magic-burst {
+      display: none;
+      position: absolute;
+      width: min(100%, 620px);
+      height: auto;
+      pointer-events: none;
+      z-index: 1;
     }
 
     .roster-title {
@@ -869,8 +898,32 @@
 
     .seat-status {
       margin-top: auto;
+      display: grid;
+      justify-items: center;
+      align-content: start;
+      min-height: calc(76px + 1.5em);
+      max-width: 100%;
       font-size: 0.88rem;
       color: var(--text-muted);
+    }
+
+    .crystal {
+      width: 76px;
+      height: 76px;
+      overflow: visible;
+    }
+
+    .crystal-globe {
+      transform-origin: 38px 32px;
+    }
+
+    .crystal-swirl {
+      display: none;
+      transform-origin: 38px 32px;
+    }
+
+    .seat-status:not(.has-voted) .crystal-globe {
+      opacity: .55;
     }
 
     .seat-status.has-voted {
@@ -878,22 +931,82 @@
       font-weight: 600;
     }
 
-    .seat-status.is-revealed {
+    .has-voted .crystal-globe {
+      filter: drop-shadow(0 0 6px #64eedd);
+    }
+
+    .has-voted .crystal-swirl {
+      display: block;
+    }
+
+    .seat-status.is-revealed .crystal-globe {
+      opacity: 0;
+    }
+
+    .is-revealed .crystal,
+    .is-revealed .seat-result {
+      grid-area: 1 / 1;
+    }
+
+    .is-revealed .seat-result {
+      position: relative;
+      align-self: center;
+      margin-bottom: 14px;
       max-width: 100%;
-      padding: 4px 12px;
+      min-width: 54px;
+      padding: 4px 9px;
       border: 1px solid currentColor;
-      border-radius: var(--radius-sm);
+      border-radius: var(--radius-md);
+      background: var(--bg-page);
       font-size: 1rem;
     }
 
-    .seat-status.is-revealed.has-voted {
+    .is-revealed.has-voted .seat-result {
       color: var(--accent);
-      background: var(--bg-page);
-      font-size: 1.25rem;
+      box-shadow: 0 0 16px #ffda8a33;
+      font: 700 1.65rem Georgia, serif;
     }
 
-    .seat-status.is-skipped {
+    .is-revealed.is-skipped .seat-result {
+      font: 600 1rem var(--font-sans);
       border-style: dashed;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .has-voted:not(.is-revealed) .crystal-swirl {
+        animation: spin 3s linear infinite;
+      }
+
+      .is-opening .crystal-globe {
+        animation: crystal-pop 400ms ease-out;
+      }
+
+      .is-opening .seat-result {
+        animation: score-appear 360ms 140ms ease-out backwards;
+      }
+
+      .magic-burst.is-bursting {
+        display: block;
+        animation: magic-burst 1100ms ease-out both;
+      }
+
+      @keyframes crystal-pop {
+        0% { opacity: 1; transform: scale(1); }
+        30% { opacity: 1; transform: scale(.85); }
+        100% { opacity: 0; transform: scale(1.65); }
+      }
+
+      @keyframes score-appear {
+        0% { opacity: 0; transform: scale(.45); }
+        70% { opacity: 1; transform: scale(1.12); }
+        100% { transform: scale(1); }
+      }
+
+      @keyframes magic-burst {
+        0% { opacity: 0; transform: scale(.08); }
+        30% { opacity: 1; }
+        100% { opacity: 0; transform: scale(1); }
+      }
     }
 
     .room-footer-note {
@@ -1158,7 +1271,45 @@
         <div class="roster-header">
           <h3 class="roster-title">Participants</h3>
           <span id="participant-count" class="count-badge" role="status"></span>
+          <span id="consensus" class="consensus" role="status"></span>
+          <svg id="magic-burst" class="magic-burst" viewBox="-310 -140 620 280" aria-hidden="true">
+            <defs>
+              <g id="star-rays">
+                <path d="M80 -28L223 -61L122 -32ZM58 -45L126 -108L83 -60Z" fill="#fff2bb"/>
+                <use href="#spark" x="280" y="-36" color="#ffda8a"/>
+                <use href="#spark" transform="translate(214 -92) scale(1.6)" color="#9df3ff"/>
+                <use href="#spark" transform="translate(94 -116) scale(2)" color="#ffda8a"/>
+                <use href="#spark" x="36" y="-84" color="#ffc2ff"/>
+                <circle cx="165" cy="-27" r="4" fill="#ffda8a"/>
+                <circle cx="59" cy="-103" r="3" fill="white"/>
+              </g>
+            </defs>
+            <use href="#star-rays"/>
+            <use href="#star-rays" transform="scale(-1 1)"/>
+            <use href="#star-rays" transform="scale(1 -1)"/>
+            <use href="#star-rays" transform="scale(-1 -1)"/>
+          </svg>
         </div>
+
+        <template id="seat-details">
+          <span class="participant-identity"></span>
+          <span class="seat-status">
+            <svg class="crystal" viewBox="0 0 76 76" aria-hidden="true">
+              <g class="crystal-globe">
+                <circle cx="38" cy="32" r="29" fill="url(#glass)" stroke="#ffe9c4"/>
+                <g class="crystal-swirl" fill="#f4ffff">
+                  <path d="M14 34Q24 6 46 26Q29 17 14 34M62 30Q52 58 30 38Q47 47 62 30"/>
+                  <path d="M37 7Q68 22 43 40Q55 24 37 7M39 57Q8 42 33 24Q21 40 39 57" fill="#95fff3"/>
+                  <use href="#spark" x="38" y="32" color="white"/>
+                </g>
+                <path d="M16 24Q20 13 31 10" fill="none" stroke="white" stroke-width="3" stroke-linecap="round"/>
+              </g>
+              <path d="M13 50Q38 62 63 50L54 64L60 70Q38 75 16 70L22 64Z" fill="url(#brass)" stroke="#ffda8a"/>
+              <path d="M38 57L44 64L38 71L32 64Z" fill="#59318e" stroke="#ffda8a"/>
+            </svg>
+            <span class="seat-result"></span>
+          </span>
+        </template>
 
         <ul id="participant-list" class="participant-list" aria-label="Connected participants">
           <li id="estimation-table" class="estimation-table" aria-hidden="true">
@@ -1457,6 +1608,19 @@
 
       const FIBONACCI = [1, 2, 3, 5, 8, 13, 21];
 
+      function isNumericVote(vote) {
+        return typeof vote === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(vote.trim());
+      }
+
+      function unanimousScore({ revealed, votes }) {
+        if (!revealed || !votes) {
+          return null;
+        }
+        const scores = Object.values(votes).filter(isNumericVote);
+        return scores.length >= 2 && new Set(scores).size === 1 && FIBONACCI.map(String).includes(scores[0])
+          ? scores[0] : null;
+      }
+
       function summarizeVotes(users, votes) {
         const scores = [];
         let skipped = 0;
@@ -1468,7 +1632,7 @@
             missing++;
           } else if (vote === 'skip') {
             skipped++;
-          } else if (typeof vote === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(vote.trim())) {
+          } else if (isNumericVote(vote)) {
             scores.push(Number(vote));
           } else {
             other++;
@@ -1537,6 +1701,7 @@
         hashString,
         participantAvatar,
         disambiguateParticipants,
+        unanimousScore,
         summarizeVotes,
         replaceRoomState,
       });
@@ -1601,6 +1766,9 @@
         voteHint: document.getElementById('vote-hint'),
         voteCards: document.querySelectorAll('.vote-card'),
         participantCount: document.getElementById('participant-count'),
+        seatDetails: document.getElementById('seat-details'),
+        consensus: document.getElementById('consensus'),
+        magicBurst: document.getElementById('magic-burst'),
         participantList: document.getElementById('participant-list'),
         estimationTable: document.getElementById('estimation-table'),
         roomLiveRegion: document.getElementById('room-live-region'),
@@ -1956,25 +2124,52 @@
         setBanner(dom.handoverBanner, '');
       }
 
-      function renderParticipants(participants, hostId, revealed, votes) {
+      function renderConsensus(score, opening) {
+        const message = score === null ? '' : `Unanimous consensus: ${score}`;
+        if (dom.consensus.textContent !== message) {
+          dom.consensus.textContent = message;
+        }
+        if (score === null) {
+          dom.magicBurst.classList.remove('is-bursting');
+        } else if (opening) {
+          dom.magicBurst.classList.add('is-bursting');
+        }
+      }
+
+      function finishRoundEffect(event) {
+        if (event.animationName === 'magic-burst') {
+          dom.magicBurst.classList.remove('is-bursting');
+        } else if (event.animationName === 'score-appear') {
+          event.target.closest('.seat-status').classList.remove('is-opening');
+        }
+      }
+
+      function renderParticipants(participants, hostId, revealed, votes, opening) {
         const voted = participants.filter((participant) => participant.hasVoted).length;
         const progress = `${voted} of ${participants.length} voted`;
         if (dom.participantCount.textContent !== progress) {
           dom.participantCount.textContent = progress;
         }
 
-        const fragment = document.createDocumentFragment();
+        // Keep each crystal mounted so other players' snapshots don't restart its animation.
+        const existing = new Map(Array.from(dom.participantList.querySelectorAll('.participant-item'),
+          (item) => [item.dataset.userId, item]));
+        const seats = [];
         for (const participant of participants) {
           const isMe = appState.userId !== null && participant.id === appState.userId;
-
-          const item = document.createElement('li');
-          item.className = isMe ? 'participant-item is-current-user' : 'participant-item';
-          item.dataset.userId = participant.id;
-
-          item.appendChild(createAvatar(participant.id));
-
-          const identity = document.createElement('span');
-          identity.className = 'participant-identity';
+          let item = existing.get(participant.id);
+          if (!item) {
+            item = document.createElement('li');
+            item.className = 'participant-item';
+            item.dataset.userId = participant.id;
+            item.appendChild(createAvatar(participant.id));
+            item.appendChild(dom.seatDetails.content.cloneNode(true));
+          }
+          existing.delete(participant.id);
+          seats.push(item);
+          item.classList.toggle('is-current-user', isMe);
+          const identity = item.querySelector('.participant-identity');
+          identity.replaceChildren();
 
           if (participant.funTag) {
             const tagEl = document.createElement('span');
@@ -2001,38 +2196,55 @@
             hostBadge.textContent = 'Host';
             identity.appendChild(hostBadge);
           }
-          item.appendChild(identity);
-
-          const status = document.createElement('span');
-          status.className = 'seat-status';
+          const status = item.querySelector('.seat-status');
+          const result = item.querySelector('.seat-result');
           status.classList.toggle('has-voted', participant.hasVoted);
+          status.classList.toggle('is-revealed', revealed);
+          status.classList.toggle('is-skipped', revealed && votes?.[participant.id] === 'skip');
           if (revealed) {
             const vote = votes?.[participant.id];
-            status.classList.add('is-revealed');
-            status.classList.toggle('is-skipped', vote === 'skip');
-            status.textContent = vote === 'skip' ? 'Skipped' : vote ?? 'No vote';
+            if (opening) {
+              status.classList.add('is-opening');
+            }
+            result.textContent = vote === 'skip' ? 'Skipped' : vote ?? 'No vote';
           } else {
-            status.textContent = participant.hasVoted ? 'Voted' : 'Waiting';
+            status.classList.remove('is-opening');
+            result.textContent = participant.hasVoted ? 'Voted' : 'Waiting';
           }
-          item.appendChild(status);
-
-          fragment.appendChild(item);
         }
 
-        const midpoint = Math.floor(participants.length / 2);
-        fragment.insertBefore(dom.estimationTable, fragment.children.item(midpoint));
-        dom.participantList.replaceChildren(fragment);
+        for (const departed of existing.values()) {
+          departed.remove();
+        }
+        let next = dom.participantList.firstElementChild;
+        for (const seat of seats) {
+          if (next === dom.estimationTable) {
+            next = next.nextElementSibling;
+          }
+          if (seat !== next) {
+            dom.participantList.insertBefore(seat, next);
+          } else {
+            next = next.nextElementSibling;
+          }
+        }
+        const midpoint = seats[Math.floor(seats.length / 2)] ?? null;
+        if (dom.estimationTable.nextElementSibling !== midpoint) {
+          dom.participantList.insertBefore(dom.estimationTable, midpoint);
+        }
       }
 
       function renderRoomView(previousState) {
         const { users, hostId, revealed, votes } = appState.roomState;
         const participants = Core.disambiguateParticipants(users);
         const isHost = hostId !== null && hostId === appState.userId;
+        const opening = previousState?.revealed === false && revealed
+          && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         dom.roomHeading.textContent = appState.roomId || '';
         renderVoting();
         renderRoundControls(isHost);
         renderRoundSummary(appState.roomState);
-        renderParticipants(participants, hostId, revealed, votes);
+        renderParticipants(participants, hostId, revealed, votes, opening);
+        renderConsensus(Core.unanimousScore(appState.roomState), opening);
 
         if (previousState && previousState.hostId !== hostId) {
           clearHandover();
@@ -2132,6 +2344,8 @@
         dom.resetBtn.disabled = true;
         dom.roundStatus.textContent = '';
         clearRoundSummary();
+        renderConsensus(null, false);
+        renderParticipants([], null, false);
         appState.confirmedVote = null;
         appState.pendingVotes.length = 0;
         appState.votingLocked = false;
@@ -2153,7 +2367,6 @@
         clearHandover();
         dom.hostPanel.hidden = true;
         renderVoting();
-        renderParticipants([], null, false);
         if (appState.phase === 'connecting') {
           dom.roomHeading.textContent = appState.roomId;
           showView('room');
@@ -2574,6 +2787,8 @@
           syncAutoReveal();
         });
         dom.revealBtn.addEventListener('click', handleRoundAction);
+        dom.roomView.addEventListener('animationend', finishRoundEffect);
+        dom.roomView.addEventListener('animationcancel', finishRoundEffect);
         dom.resetBtn.addEventListener('click', handleRoundAction);
         for (const card of dom.voteCards) {
           card.addEventListener('click', handleVote);

@@ -34,6 +34,10 @@ Preflight check: Copilot Chat must reply to `Hello`.
 | `transcripts/` | Local meeting transcript input, summaries, and archive folders (contents gitignored) |
 | `AGENTS.md` | Instructions and quick context automatically loaded for AI agents |
 
+## Crystal ball reveal
+
+Each seat's crystal ball glows when a vote is cast, including Skip. On manual or automatic reveal, the balls pop open to show each score, **Skipped** or **No vote**. If at least two people chose a score and all scores match, a burst of stars celebrates unanimous consensus. With reduced motion enabled, results and the consensus message appear instantly without animation.
+
 ## Suggested estimate
 
 After reveal, everyone sees the vote counts and a suggested Fibonacci score. With three or more numeric votes, the app leaves out one lowest and one highest score before averaging. It rounds to the nearest card, choosing the higher card on a tie. Skips and non-voters don't affect the average. The suggestion updates if someone leaves. Your team can always agree on a different score.
