@@ -3,37 +3,34 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Planning Poker</title>
+  <title>Madam Fibonacci – Planning Poker</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%23342456'/%3E%3Cpath fill='%23ffda8a' d='M16 1L20 12L31 16L20 20L16 31L12 20L1 16L12 12Z'/%3E%3C/svg%3E">
   <style>
     :root {
-      --bg-page: #f5f7fb;
-      --bg-surface: #ffffff;
-      --bg-subtle: #eef2f8;
-      --bg-highlight: #eef4ff;
-      --text-primary: #142033;
-      --text-secondary: #4a5a73;
-      --text-muted: #64748b;
-      --border-default: #d6dfec;
-      --border-strong: #94a3b8;
-      --accent: #2563eb;
-      --accent-hover: #1d4ed8;
-      --accent-soft: #dbeafe;
-      --accent-text: #1e40af;
-      --tag-bg: #f3e8ff;
-      --tag-text: #6b21a8;
-      --tag-border: #d8b4fe;
-      --success-bg: #ecfdf5;
-      --success-text: #065f46;
-      --success-border: #6ee7b7;
-      --danger: #b91c1c;
-      --danger-bg: #fef2f2;
-      --danger-border: #fca5a5;
-      --presence: #16a34a;
-      --focus-ring: #2563eb;
+      color-scheme: dark;
+      --bg-page: #0e0b20;
+      --bg-surface: #1b1732;
+      --bg-subtle: #241e40;
+      --bg-highlight: #342456;
+      --text-primary: #fff8eb;
+      --text-secondary: #ded6f4;
+      --text-muted: #beb5d8;
+      --border-default: #534872;
+      --border-strong: #9989be;
+      --accent: #ffda8a;
+      --accent-hover: #ffedbe;
+      --accent-soft: #9d7ecb;
+      --success-bg: #123e40;
+      --success-text: #96f5db;
+      --success-border: #58bfa8;
+      --danger: #ffb1be;
+      --danger-bg: #411d36;
+      --danger-border: #c57992;
+      --focus-ring: #9df3ff;
       --radius-lg: 16px;
       --radius-md: 10px;
       --radius-sm: 6px;
-      --shadow-card: 0 10px 30px rgba(20, 32, 51, 0.08);
+      --shadow-card: 0 18px 52px #05031180;
       --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
     }
@@ -52,7 +49,9 @@
       font-family: var(--font-sans);
       color: var(--text-primary);
       background:
-        radial-gradient(circle at top right, rgba(37, 99, 235, 0.08), transparent 42%),
+        radial-gradient(circle at 15px 23px, #ffda8a99 1px, transparent 1.5px) 0 0 / 131px 151px,
+        radial-gradient(circle at 54px 61px, #bbb2ff88 1px, transparent 1.5px) 0 0 / 89px 103px,
+        radial-gradient(ellipse at top, #41265f, transparent 70%),
         var(--bg-page);
       line-height: 1.5;
     }
@@ -65,7 +64,7 @@
       padding: 10px 16px;
       border-radius: var(--radius-sm);
       background: var(--accent);
-      color: #ffffff;
+      color: var(--bg-page);
       font-weight: 600;
       text-decoration: none;
     }
@@ -92,7 +91,7 @@
     }
 
     .app-shell {
-      max-width: 720px;
+      max-width: 1120px;
       margin: 0 auto;
       padding: 28px 16px 48px;
     }
@@ -104,14 +103,42 @@
 
     .app-title {
       margin: 0;
-      font-size: clamp(1.6rem, 3.5vw, 2.1rem);
-      letter-spacing: -0.02em;
+      color: var(--accent);
+      font: normal clamp(1.95rem, 5vw, 3.3rem)/1.15 Georgia, serif;
+      text-shadow: 0 0 28px #ffbc6655;
     }
 
     .app-subtitle {
-      margin: 6px 0 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 14px;
+      margin: 8px 0 0;
+      font-size: 0.8rem;
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
       color: var(--text-secondary);
-      font-size: 0.98rem;
+    }
+
+    .app-subtitle::before,
+    .app-subtitle::after {
+      content: "";
+      width: min(12vw, 60px);
+      height: 1px;
+      background: var(--accent-soft);
+    }
+
+    .app-shell:has(#room-view:not([hidden])) {
+      padding-block: 14px;
+    }
+
+    .app-shell:has(#room-view:not([hidden])) .app-header {
+      margin-bottom: 14px;
+    }
+
+    .app-shell:has(#room-view:not([hidden])) .app-title {
+      font-size: 2rem;
     }
 
     .card {
@@ -122,8 +149,10 @@
       padding: 24px;
     }
 
-    .card + .card {
-      margin-top: 16px;
+    #entry-view,
+    #connecting-view {
+      max-width: 660px;
+      margin: auto;
     }
 
     .section-heading {
@@ -157,8 +186,9 @@
 
     .banner-invite {
       background: var(--bg-highlight);
-      color: var(--accent-text);
+      color: var(--text-primary);
       border-color: var(--accent-soft);
+      overflow-wrap: anywhere;
     }
 
     .banner-invite code {
@@ -166,7 +196,7 @@
       font-weight: 700;
       padding: 1px 6px;
       border-radius: 4px;
-      background: rgba(37, 99, 235, 0.12);
+      background: var(--bg-page);
     }
 
     .field {
@@ -209,6 +239,10 @@
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
+    .text-input::placeholder {
+      color: var(--text-muted);
+    }
+
     .text-input:hover {
       border-color: var(--border-strong);
     }
@@ -219,7 +253,7 @@
 
     .text-input[aria-invalid="true"] {
       border-color: var(--danger);
-      background: #fffafa;
+      background: var(--danger-bg);
     }
 
     .text-input.mono {
@@ -324,7 +358,7 @@
 
     .btn-primary {
       background: var(--accent);
-      color: #ffffff;
+      color: var(--bg-page);
     }
 
     .btn-primary:hover:not(:disabled) {
@@ -392,6 +426,8 @@
 
     .connecting-room-code {
       display: inline-block;
+      max-width: 100%;
+      overflow-wrap: anywhere;
       margin: 8px 0 12px;
       padding: 4px 10px;
       border-radius: var(--radius-sm);
@@ -414,8 +450,8 @@
       align-items: center;
       justify-content: space-between;
       gap: 14px;
-      padding-bottom: 18px;
-      margin-bottom: 20px;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
       border-bottom: 1px solid var(--border-default);
     }
 
@@ -461,7 +497,7 @@
     .roster-header {
       display: flex;
       align-items: center;
-      justify-content: space-between;
+      justify-content: center;
       gap: 12px;
       margin-bottom: 14px;
     }
@@ -490,52 +526,88 @@
       margin: 0;
       padding: 0;
       display: flex;
-      flex-direction: column;
-      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+    }
+
+    .estimation-table {
+      flex-basis: 100%;
+      display: grid;
+      place-items: center;
+      position: relative;
+      isolation: isolate;
+      margin-bottom: 10px;
+    }
+
+    .estimation-table::before {
+      content: "";
+      position: absolute;
+      z-index: -1;
+      inset: 14% 4% 0;
+      border: 5px double var(--accent);
+      border-radius: 50%;
+      background: radial-gradient(ellipse, #257075, #113e48 65%, #071f2d);
+      box-shadow: inset 0 0 24px #080b23, 0 7px #754563, 0 9px #cf965b, 0 16px 15px #09061c99;
+    }
+
+    .table-art {
+      width: min(100%, 520px);
+      height: auto;
     }
 
     .participant-item {
+      flex: 0 1 clamp(150px, 18vw, 190px);
+      min-width: 0;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 12px;
-      padding: 12px 14px;
+      text-align: center;
+      gap: 6px;
+      padding: 12px 8px;
       border: 1px solid var(--border-default);
-      border-radius: var(--radius-md);
-      background: var(--bg-surface);
+      border-radius: var(--radius-lg);
+      background: linear-gradient(var(--bg-subtle), var(--bg-surface));
+      overflow-wrap: anywhere;
     }
 
     .participant-item.is-current-user {
       background: var(--bg-highlight);
       border-color: var(--accent);
-      box-shadow: inset 3px 0 0 var(--accent);
+      box-shadow: 0 0 18px #ffda8a22;
     }
 
-    .participant-presence {
-      flex-shrink: 0;
-      width: 10px;
-      height: 10px;
+    .avatar {
+      width: 64px;
+      height: 64px;
+      padding: 5px;
       border-radius: 50%;
-      background: var(--presence);
+      border: 1px solid;
+      background: radial-gradient(#493469, var(--bg-page));
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
     }
 
     .participant-identity {
-      flex: 1;
-      min-width: 0;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 6px;
-      word-break: break-word;
+      justify-content: center;
+      gap: 4px 6px;
+      max-width: 100%;
     }
 
-    .participant-fun-tag {
-      display: inline-block;
+    .participant-fun-tag,
+    .you-badge,
+    .host-badge {
       padding: 1px 8px;
       border-radius: 999px;
-      background: var(--tag-bg);
-      color: var(--tag-text);
-      border: 1px solid var(--tag-border);
-      font-size: 0.82rem;
+      background: #49356d;
+      color: var(--text-primary);
+      font-size: 0.8rem;
       font-weight: 700;
     }
 
@@ -544,25 +616,40 @@
     }
 
     .you-badge {
-      flex-shrink: 0;
-      padding: 2px 10px;
-      border-radius: 999px;
       background: var(--accent);
-      color: #ffffff;
-      font-size: 0.78rem;
-      font-weight: 700;
-      letter-spacing: 0.02em;
+      color: var(--bg-page);
+    }
+
+    .host-badge {
+      border: 1px solid;
+      color: var(--accent);
+      background: var(--bg-page);
+    }
+
+    .seat-status {
+      margin-top: auto;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+
+    .seat-status.has-voted {
+      color: var(--success-text);
+      font-weight: 600;
     }
 
     .room-footer-note {
-      margin: 20px 0 0;
-      padding-top: 14px;
+      margin: 14px 0 0;
+      padding-top: 10px;
       border-top: 1px solid var(--border-default);
       font-size: 0.9rem;
       color: var(--text-secondary);
     }
 
     @media (max-width: 520px) {
+      .participant-item {
+        flex-basis: calc(50% - 6px);
+      }
+
       .app-shell {
         padding: 18px 12px 36px;
       }
@@ -585,10 +672,62 @@
 <body>
   <a class="skip-link" href="#main-content">Skip to main content</a>
 
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <path id="spark" d="M0-9 Q1-1 7 0 Q1 1 0 9 Q-1 1-7 0 Q-1-1 0-9" fill="currentColor" stroke="none"/>
+      <symbol id="moon" viewBox="0 0 64 64">
+        <path d="M38 6A26 26 0 1 0 58 40A21 21 0 0 1 38 6Z" fill="currentColor"/>
+        <path d="M16 24Q10 40 26 48" fill="none" stroke="#54345d" stroke-width="3"/>
+        <use href="#spark" x="46" y="22"/>
+        <use href="#spark" transform="translate(56 10) scale(.5)"/>
+      </symbol>
+      <symbol id="owl" viewBox="0 0 64 64">
+        <path d="M9 9L24 16Q32 13 40 16L55 9L52 32Q52 56 32 59Q12 56 12 32Z" fill="#2e2454"/>
+        <g fill="currentColor">
+          <circle cx="22" cy="29" r="9"/><circle cx="42" cy="29" r="9"/>
+          <path d="M29 38H35L32 43Z"/>
+        </g>
+        <g fill="#1b1732" stroke="none">
+          <circle cx="23" cy="28" r="5"/><circle cx="41" cy="28" r="5"/>
+        </g>
+        <path d="M21 44L25 48L29 46M35 46L39 48L43 44M29 51L32 53L35 51"/>
+        <use href="#spark" transform="translate(32 11) scale(.55)"/>
+      </symbol>
+      <symbol id="lantern" viewBox="0 0 64 64">
+        <circle cx="32" cy="10" r="6"/>
+        <path d="M11 23L32 12L53 23ZM16 23L20 50H44L48 23M20 50L14 57H50L44 50"/>
+        <path d="M32 46Q19 42 32 27Q32 34 37 36Q42 43 32 46Z" fill="currentColor"/>
+        <path d="M4 32H9M55 32H60M6 46L11 43M53 43L58 46"/>
+      </symbol>
+      <symbol id="tarot" viewBox="0 0 64 64">
+        <rect x="11" y="9" width="34" height="46" rx="4" transform="rotate(-14 28 32)"/>
+        <g transform="rotate(10 38 32)">
+          <rect x="20" y="7" width="36" height="50" rx="4" fill="#2e2454"/>
+          <path d="M24 32Q38 15 52 32Q38 49 24 32ZM38 15V19M38 45V49"/>
+          <circle cx="38" cy="32" r="4" fill="currentColor"/>
+          <path d="M25 14V12H28M51 50V52H48"/>
+        </g>
+      </symbol>
+      <symbol id="star" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="21"/>
+        <path d="M32 3L38 25L61 32L38 39L32 61L26 39L3 32L26 25Z" fill="#2e2454"/>
+        <path d="M11 11L20 20M44 44L53 53M11 53L20 44M44 20L53 11"/>
+        <use href="#spark" transform="translate(32 32) scale(1.4)"/>
+      </symbol>
+      <symbol id="sorcerer" viewBox="0 0 64 64">
+        <path d="M13 38Q20 5 48 5Q35 13 51 38M16 30Q32 24 48 30" fill="#42316d"/>
+        <path d="M5 42Q32 26 59 42Q57 47 49 46Q45 60 32 60Q19 60 15 46Q7 47 5 42Z" fill="#1b1732"/>
+        <path d="M25 44V47M39 44V47M28 53Q32 57 36 53" stroke-width="3"/>
+        <use href="#spark" transform="translate(31 20) scale(.7)"/>
+        <use href="#spark" transform="translate(53 21) scale(.6)"/>
+      </symbol>
+    </defs>
+  </svg>
+
   <div class="app-shell">
     <header class="app-header">
-      <h1 class="app-title">Planning Poker</h1>
-      <p class="app-subtitle">Create a room or join your team using a shareable link or room code.</p>
+      <h1 class="app-title">Madam Fibonacci</h1>
+      <p class="app-subtitle">Planning Poker</p>
     </header>
 
     <main id="main-content">
@@ -708,7 +847,53 @@
           <span id="participant-count" class="count-badge" aria-label="Participant count">0</span>
         </div>
 
-        <ul id="participant-list" class="participant-list" aria-label="Connected participants"></ul>
+        <ul id="participant-list" class="participant-list" aria-label="Connected participants">
+          <li id="estimation-table" class="estimation-table" aria-hidden="true">
+            <svg class="table-art" viewBox="0 0 520 184" width="520" height="184" color="#ffda8a">
+              <defs>
+                <radialGradient id="glass" cx=".35" cy=".28" r=".75">
+                  <stop stop-color="#edffff"/>
+                  <stop offset=".28" stop-color="#89d9ff"/>
+                  <stop offset=".63" stop-color="#8869f2"/>
+                  <stop offset=".87" stop-color="#49236d"/>
+                  <stop offset="1" stop-color="#ce89e8"/>
+                </radialGradient>
+                <linearGradient id="brass">
+                  <stop stop-color="#80445f"/>
+                  <stop offset=".4" stop-color="#ffedac"/>
+                  <stop offset=".7" stop-color="#ce814f"/>
+                  <stop offset="1" stop-color="#693357"/>
+                </linearGradient>
+                <g id="card-back" stroke="currentColor" fill="#352554">
+                  <rect x="-21" y="-31" width="42" height="62" rx="4"/>
+                  <path d="M0-25L16 0L0 25L-16 0Z"/>
+                  <circle r="10" fill="#221943"/>
+                  <use href="#spark"/>
+                </g>
+                <g id="fan">
+                  <use href="#card-back" transform="translate(96 104) rotate(-23)"/>
+                  <use href="#card-back" transform="translate(116 99) rotate(-5)"/>
+                  <use href="#card-back" transform="translate(135 98) rotate(14)"/>
+                  <use href="#spark" x="180" y="77"/>
+                  <use href="#spark" transform="translate(190 111) scale(.55)"/>
+                  <use href="#spark" transform="translate(152 49) scale(.6)"/>
+                </g>
+              </defs>
+              <use href="#fan"/>
+              <use href="#fan" transform="translate(520) scale(-1 1)"/>
+              <ellipse cx="260" cy="147" rx="82" ry="15" fill="#0a2038" opacity=".65"/>
+              <circle cx="260" cy="73" r="64" fill="url(#glass)" stroke="#ffe9c4" stroke-width="2"/>
+              <path d="M207 58Q214 31 244 22" fill="none" stroke="white" stroke-width="6" stroke-linecap="round" opacity=".7"/>
+              <path d="M205 93Q248 114 271 85T319 62Q300 61 288 89T205 93" fill="#f3bbff" opacity=".6"/>
+              <use href="#moon" x="237" y="45" width="52" height="52" stroke="#ffda8a"/>
+              <use href="#spark" x="301" y="58" color="white"/>
+              <use href="#spark" transform="translate(227 81) scale(.6)" color="white"/>
+              <path d="M208 110Q260 137 312 110L293 136L306 148Q260 158 214 148L227 136Z" fill="url(#brass)" stroke="currentColor" stroke-width="2"/>
+              <path d="M226 136Q260 144 294 136" stroke="#743950" stroke-width="3" fill="none"/>
+              <path d="M260 121L270 134L260 147L250 134Z" fill="#59318e" stroke="currentColor"/>
+            </svg>
+          </li>
+        </ul>
 
         <p class="room-footer-note">
           Share the invite link above so your team can join this session.
@@ -875,6 +1060,17 @@
         return hash >>> 0;
       }
 
+      const AVATARS = ['moon', 'owl', 'lantern', 'tarot', 'star', 'sorcerer'];
+      const AVATAR_ACCENTS = ['#ffda8a', '#9df3ff', '#fcaad7', '#c7b2ff', '#96f5db'];
+
+      function participantAvatar(userId) {
+        const hash = hashString(userId);
+        return {
+          motif: AVATARS[hash % AVATARS.length],
+          accent: AVATAR_ACCENTS[hash % AVATAR_ACCENTS.length],
+        };
+      }
+
       function disambiguateParticipants(users) {
         const list = Array.isArray(users) ? users : [];
         const groups = new Map();
@@ -982,6 +1178,7 @@
         buildCleanEntryUrl,
         buildWebSocketUrl,
         hashString,
+        participantAvatar,
         disambiguateParticipants,
         replaceRoomState,
       });
@@ -1029,6 +1226,7 @@
         leaveRoomBtn: document.getElementById('leave-room-btn'),
         participantCount: document.getElementById('participant-count'),
         participantList: document.getElementById('participant-list'),
+        estimationTable: document.getElementById('estimation-table'),
         roomLiveRegion: document.getElementById('room-live-region'),
       };
 
@@ -1152,8 +1350,22 @@
         dom.copyFallback.hidden = true;
       }
 
+      function createAvatar(userId) {
+        const { motif, accent } = Core.participantAvatar(userId);
+        const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+        svg.classList.add('avatar');
+        svg.setAttribute('viewBox', '0 0 64 64');
+        svg.setAttribute('role', 'img');
+        svg.setAttribute('aria-label', `${motif} avatar`);
+        svg.style.color = accent;
+        const icon = document.createElementNS(svg.namespaceURI, 'use');
+        icon.setAttribute('href', `#${motif}`);
+        svg.appendChild(icon);
+        return svg;
+      }
+
       function renderParticipants() {
-        const users = appState.roomState ? appState.roomState.users : [];
+        const { users, hostId, revealed } = appState.roomState;
         const disambiguated = Core.disambiguateParticipants(users);
 
         dom.participantCount.textContent = String(disambiguated.length);
@@ -1166,10 +1378,7 @@
           item.className = isMe ? 'participant-item is-current-user' : 'participant-item';
           item.dataset.userId = participant.id;
 
-          const presence = document.createElement('span');
-          presence.className = 'participant-presence';
-          presence.setAttribute('aria-hidden', 'true');
-          item.appendChild(presence);
+          item.appendChild(createAvatar(participant.id));
 
           const identity = document.createElement('span');
           identity.className = 'participant-identity';
@@ -1187,18 +1396,33 @@
           nameEl.textContent = participant.name;
           identity.appendChild(nameEl);
 
-          item.appendChild(identity);
-
           if (isMe) {
             const youBadge = document.createElement('span');
             youBadge.className = 'you-badge';
             youBadge.textContent = 'You';
-            item.appendChild(youBadge);
+            identity.appendChild(youBadge);
           }
+          if (participant.id === hostId) {
+            const hostBadge = document.createElement('span');
+            hostBadge.className = 'host-badge';
+            hostBadge.textContent = 'Host';
+            identity.appendChild(hostBadge);
+          }
+          item.appendChild(identity);
+
+          const status = document.createElement('span');
+          status.className = 'seat-status';
+          status.classList.toggle('has-voted', participant.hasVoted);
+          status.textContent = participant.hasVoted
+            ? (revealed ? 'Revealed' : 'Voted')
+            : (revealed ? 'No vote' : 'Waiting');
+          item.appendChild(status);
 
           fragment.appendChild(item);
         }
 
+        const midpoint = Math.floor(disambiguated.length / 2);
+        fragment.insertBefore(dom.estimationTable, fragment.children.item(midpoint));
         dom.participantList.replaceChildren(fragment);
       }
 
