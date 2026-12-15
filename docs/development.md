@@ -6,13 +6,14 @@ This guide supplements [AGENTS.md](../AGENTS.md) and [docs/api-contract.md](./ap
 
 ## 1. Current Repository State
 
-Room entry (`#5`), host handover (`#8`) and the Madam Fibonacci table (`#11`):
+Room entry (`#5`), host handover (`#8`), the Madam Fibonacci table (`#11`) and connection recovery (`#13`):
 
 - **Application code**: `index.html` hosts the live single-file WebSocket Planning Poker frontend (plain HTML, CSS, vanilla JS). Internally it separates pure helpers (`<script id="planning-poker-core">`, exposed as `window.PlanningPokerCore`) from DOM and WebSocket wiring (`<script id="planning-poker-app">`).
   - **Implemented**: Entry screen (create new room / join existing room), trimmed 1–32 char display name validation with `localStorage` persistence (`planningPoker.displayName`), auto-lowercased room code validation, `?room=<roomId>` URL sync relative to current path, connecting feedback with cancel, live WebSocket participant roster (`deck=fibonacci`, wholesale `state` replacement, `"You"` badge, deterministic fun adjective disambiguation for duplicate names), copy invite link with fallback, and clean leave-room disconnect.
   - **Table**: The participant list wraps seats on either side of a decorative table. `participantAvatar(userId)` chooses an inline SVG motif and accent using the existing ID hash, independent of seat order or display name. Motifs can repeat; duplicate-name tags still distinguish people. A reconnect creates a new ID and can change the avatar. Seat badges and text reflect `hostId`, `hasVoted` and `revealed` on each snapshot without displaying vote values.
   - **Host handover**: Every snapshot updates the Host badge and host-only panel. A change of `hostId` within the same connection triggers a six-second polite announcement using the roster's disambiguated label. The initial snapshot, including after rejoining, never triggers a handover. Reveal Votes and Reset Round are disabled placeholders until `#7`.
-  - **Upcoming stories**: Voting controls and progress (`#6`), reveal/reset/auto-reveal (`#7`, `#10`), suggested Fibonacci estimate (`#9`), reveal animations (`#12`), reconnect/error recovery (`#13`), and mobile/colour-blind hardening (`#14`).
+  - **Connection recovery**: Automatic and manual reconnect, fresh-join notice and dismissible in-room error alerts.
+  - **Upcoming stories**: Voting controls and progress (`#6`), reveal/reset/auto-reveal (`#7`, `#10`), suggested Fibonacci estimate (`#9`), reveal animations (`#12`), and mobile/colour-blind hardening (`#14`).
 - **Local tests**: `tests/` is gitignored so ad-hoc or local Node/browser test scripts can live under `tests/` without being committed to the repository.
 - **CI / Deployment workflow**: `.github/workflows/deploy-pages.yml` uses a two-job (`build` → `deploy`) GitHub Pages workflow with Node 24-native actions, staging only `index.html` (plus `.nojekyll`) into `_site/` on pushes to `main` (or manual `workflow_dispatch`).
 - **Backlog**: Managed in GitHub Issues for `AI-Assisted-Coding-Training/ai-assisted-training-belfast-five-alive` and Shared GitHub Project `#23` ("Planning Poker").
@@ -79,6 +80,14 @@ Always treat [docs/api-contract.md](./api-contract.md) as the source of truth. K
 
 ---
 
+### Connection lifecycle
+
+`connectionStatus` is separate from the visible view (`phase`). A first join goes from `idle` to `connecting`; only a `welcome` followed by a `state` snapshot establishes `connected`. A rejected initial upgrade returns to entry without retries and retains the code and name. Browsers hide the HTTP status, so the UI cannot confirm capacity or distinguish HTTP 400/403 from network failures. Validate inputs before opening a socket.
+
+An unexpected close after opening (including 1001, 1006 and 1011) or going offline in a live room clears stale participant data and keeps the room view. `disconnected` waits for a jittered retry (roughly 1, 2, 4, 8, then 15 seconds); **Reconnect now** replaces that timer. `reconnecting` waits for the new welcome and snapshot before resetting backoff. Each attempt has a 60-second timeout. Leave, Cancel and page exit invalidate old callbacks and cancel timers. When adding voting, clear local card selection in `clearConnection` too.
+
+Server `error` messages are plain text in a dismissible alert, not transport failures. They expire after 10 seconds unless Dismiss has focus.
+
 ## 4. Deployment (GitHub Pages)
 
 Repository GitHub Pages settings:
@@ -133,5 +142,6 @@ When validating frontend changes, verify with **at least two browser tabs/window
 - [ ] **Reveal & Lock**: Reveal as host; verify all votes display accurately (and verify non-host cannot reveal, and voting is locked while revealed).
 - [ ] **Reset**: Reset as host; verify votes clear and voting re-enables.
 - [ ] **Host Handoff**: Join as A, B and C in order. Verify only A sees the host panel. Leave or close A; B sees “You are now the host” and the panel without a reload. C sees B's roster label in the banner and the Host badge moves to B. Rejoin A and confirm B remains host and A sees no handover banner. Repeat with duplicate names. Verify permission errors appear in the room alert without ending the session.
+- [ ] **Recovery**: Toggle one tab offline and online; check for a fresh ID, correct roster and recovery notice. Test **Reconnect now** and leaving during backoff. Simulate restart, failed upgrade and active-session error messages locally; verify no retry on first rejection and no disconnect on an alert.
 - [ ] **Edge Cases**: Duplicate display names, reveal with 0 votes, long names (32 chars), special characters in names (XSS check), disconnect/reconnect feedback.
 - [ ] **Responsive & Accessible**: Keyboard navigation through cards/controls, clear focus states, usable at mobile (~375px) and desktop widths.
