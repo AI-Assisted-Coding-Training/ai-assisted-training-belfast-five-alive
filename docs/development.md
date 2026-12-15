@@ -6,12 +6,13 @@ This guide supplements [AGENTS.md](../AGENTS.md) and [docs/api-contract.md](./ap
 
 ## 1. Current Repository State
 
-As of Stories `#5` (room entry) and `#8` (host handover):
+Room entry (`#5`), host handover (`#8`) and the Madam Fibonacci table (`#11`):
 
 - **Application code**: `index.html` hosts the live single-file WebSocket Planning Poker frontend (plain HTML, CSS, vanilla JS). Internally it separates pure helpers (`<script id="planning-poker-core">`, exposed as `window.PlanningPokerCore`) from DOM and WebSocket wiring (`<script id="planning-poker-app">`).
   - **Implemented**: Entry screen (create new room / join existing room), trimmed 1–32 char display name validation with `localStorage` persistence (`planningPoker.displayName`), auto-lowercased room code validation, `?room=<roomId>` URL sync relative to current path, connecting feedback with cancel, live WebSocket participant roster (`deck=fibonacci`, wholesale `state` replacement, `"You"` badge, deterministic fun adjective disambiguation for duplicate names), copy invite link with fallback, and clean leave-room disconnect.
+  - **Table**: The participant list wraps seats on either side of a decorative table. `participantAvatar(userId)` chooses an inline SVG motif and accent using the existing ID hash, independent of seat order or display name. Motifs can repeat; duplicate-name tags still distinguish people. A reconnect creates a new ID and can change the avatar. Seat badges and text reflect `hostId`, `hasVoted` and `revealed` on each snapshot without displaying vote values.
   - **Host handover**: Every snapshot updates the Host badge and host-only panel. A change of `hostId` within the same connection triggers a six-second polite announcement using the roster's disambiguated label. The initial snapshot, including after rejoining, never triggers a handover. Reveal Votes and Reset Round are disabled placeholders until `#7`.
-  - **Upcoming stories**: Voting (`#6`), reveal/reset/auto-reveal (`#7`, `#10`), suggested Fibonacci estimate (`#9`), Madam Fibonacci theme & animations (`#11`, `#12`), reconnect/error recovery (`#13`), and mobile/colour-blind hardening (`#14`).
+  - **Upcoming stories**: Voting controls and progress (`#6`), reveal/reset/auto-reveal (`#7`, `#10`), suggested Fibonacci estimate (`#9`), reveal animations (`#12`), reconnect/error recovery (`#13`), and mobile/colour-blind hardening (`#14`).
 - **Local tests**: `tests/` is gitignored so ad-hoc or local Node/browser test scripts can live under `tests/` without being committed to the repository.
 - **CI / Deployment workflow**: `.github/workflows/deploy-pages.yml` uses a two-job (`build` → `deploy`) GitHub Pages workflow with Node 24-native actions, staging only `index.html` (plus `.nojekyll`) into `_site/` on pushes to `main` (or manual `workflow_dispatch`).
 - **Backlog**: Managed in GitHub Issues for `AI-Assisted-Coding-Training/ai-assisted-training-belfast-five-alive` and Shared GitHub Project `#23` ("Planning Poker").
@@ -127,6 +128,7 @@ python3 -m http.server 8000 --bind 127.0.0.1
 When validating frontend changes, verify with **at least two browser tabs/windows** against the live backend:
 
 - [ ] **Create & Join**: Create room, copy/open invite link in second tab, verify both participants appear and first tab is host.
+- [ ] **Table**: Compare each user's motif and accent across tabs before and after roster changes. Check the Host and You badges, duplicate names and wrapping of 32-character names with 1, 4–6 and 20+ seats. Verify there are no external image or font requests.
 - [ ] **Voting**: Vote in both tabs; verify `hasVoted` indicators appear while vote values remain hidden pre-reveal; change vote before reveal.
 - [ ] **Reveal & Lock**: Reveal as host; verify all votes display accurately (and verify non-host cannot reveal, and voting is locked while revealed).
 - [ ] **Reset**: Reset as host; verify votes clear and voting re-enables.
