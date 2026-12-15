@@ -6,11 +6,12 @@ This guide supplements [AGENTS.md](../AGENTS.md) and [docs/api-contract.md](./ap
 
 ## 1. Current Repository State
 
-As of Story `#5` ("Create and join estimation room via link"):
+As of Story `#6` ("Cast hidden Fibonacci and skip votes"):
 
 - **Application code**: `index.html` hosts the live single-file WebSocket Planning Poker frontend (plain HTML, CSS, vanilla JS). Internally it separates pure helpers (`<script id="planning-poker-core">`, exposed as `window.PlanningPokerCore`) from DOM and WebSocket wiring (`<script id="planning-poker-app">`).
   - **Implemented**: Entry screen (create new room / join existing room), trimmed 1–32 char display name validation with `localStorage` persistence (`planningPoker.displayName`), auto-lowercased room code validation, `?room=<roomId>` URL sync relative to current path, connecting feedback with cancel, live WebSocket participant roster (`deck=fibonacci`, wholesale `state` replacement, `"You"` badge, deterministic fun adjective disambiguation for duplicate names), copy invite link with fallback, and clean leave-room disconnect.
-  - **Upcoming stories**: Voting (`#6`), reveal/reset/auto-reveal (`#7`, `#10`), host role/handover UI (`#8`), suggested Fibonacci estimate (`#9`), Madam Fibonacci theme & animations (`#11`, `#12`), reconnect/error recovery (`#13`), and mobile/colour-blind hardening (`#14`).
+  - **Private voting**: Select 1, 2, 3, 5, 8, 13, 21 or Skip to send a string vote immediately. Changing cards replaces the vote; selecting the same card does not retract it. Only the current tab highlights its selection. Each snapshot supplies the Voted/Waiting labels and `X of Y voted` count, with Skip indistinguishable from a score. Reveal or a lock error disables the deck. A reset clears the selection and re-enables voting.
+  - **Upcoming stories**: Reveal/reset/auto-reveal (`#7`, `#10`), host role/handover UI (`#8`), suggested Fibonacci estimate (`#9`), Madam Fibonacci table & animations (`#11`, `#12`), reconnect/error recovery (`#13`), and mobile/colour-blind hardening (`#14`).
 - **Local tests**: `tests/` is gitignored so ad-hoc or local Node/browser test scripts can live under `tests/` without being committed to the repository.
 - **CI / Deployment workflow**: `.github/workflows/deploy-pages.yml` uses a two-job (`build` → `deploy`) GitHub Pages workflow with Node 24-native actions, staging only `index.html` (plus `.nojekyll`) into `_site/` on pushes to `main` (or manual `workflow_dispatch`).
 - **Backlog**: Managed in GitHub Issues for `AI-Assisted-Coding-Training/ai-assisted-training-belfast-five-alive` and Shared GitHub Project `#23` ("Planning Poker").
@@ -72,7 +73,7 @@ Always treat [docs/api-contract.md](./api-contract.md) as the source of truth. K
 | **No reconnect resume** | Reconnecting assigns a **new `userId`**, new `seq` (back of host queue), and clears the previous vote. Do not assume a reconnected host keeps host status. |
 | **Render spin-down & `1001`** | Backend is hosted on Render and may cold-start or restart with WS close code `1001` (`"server_shutdown"`). Show clear connecting/reconnecting feedback and retry with backoff. |
 | **`GET /health` has no CORS** | Do **not** `fetch()` `/health` from browser JS — CORS will block it. Rely on WebSocket connection state instead. |
-| **No `leave` message** | Leaving a room is simply closing the WebSocket (`ws.close()`). Suppress auto-reconnect when the user intentionally leaves. |
+| **No `leave` message** | Leaving a room is simply closing the WebSocket (`ws.close()`). Suppress auto-reconnect when the user intentionally leaves. During live checks, other tabs sometimes received the departure snapshot about 10 seconds later. Keep the roster and vote count in sync with the latest snapshot rather than guessing when a participant left. |
 | **XSS safety & Render WAF** | Both `users[].name` and `votes[id]` are arbitrary user strings — always render via `textContent`, never `innerHTML`. Note that Render's edge proxy/WAF rejects WS upgrades with HTTP `403` if `name` contains common XSS event-handler patterns (e.g. `<img src=x onerror=...>`), while HTML tags such as `<b>Bob</b>` pass through; handle failed handshakes gracefully and still rely on `textContent`. |
 
 ---
@@ -126,9 +127,9 @@ python3 -m http.server 8000 --bind 127.0.0.1
 When validating frontend changes, verify with **at least two browser tabs/windows** against the live backend:
 
 - [ ] **Create & Join**: Create room, copy/open invite link in second tab, verify both participants appear and first tab is host.
-- [ ] **Voting**: Vote in both tabs; verify `hasVoted` indicators appear while vote values remain hidden pre-reveal; change vote before reveal.
-- [ ] **Reveal & Lock**: Reveal as host; verify all votes display accurately (and verify non-host cannot reveal, and voting is locked while revealed).
-- [ ] **Reset**: Reset as host; verify votes clear and voting re-enables.
+- [ ] **Voting**: Try every card, including numeric → Skip → numeric. Check the outgoing `value` is a string, only the local card is pressed, and the other tab sees Voted without the choice. Confirm the count changes on first votes, joins and departures but not replacements.
+- [ ] **Reveal & Lock**: Until host controls land, use a test WebSocket client as the first participant to send `{"type":"reveal"}`. Check all eight cards stay visible but disabled with a lock message, including for a new joiner. No vote should be sent.
+- [ ] **Reset**: Send `{"type":"reset"}` as host. Check all participants are Waiting, progress is zero, and the enabled deck has no selection.
 - [ ] **Host Handoff**: Close host tab; verify second tab automatically receives host controls without page reload.
 - [ ] **Edge Cases**: Duplicate display names, reveal with 0 votes, long names (32 chars), special characters in names (XSS check), disconnect/reconnect feedback.
 - [ ] **Responsive & Accessible**: Keyboard navigation through cards/controls, clear focus states, usable at mobile (~375px) and desktop widths.

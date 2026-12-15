@@ -19,7 +19,7 @@ This repository is the **static frontend** for **Planning Poker**, an agile esti
 
 | Path | Purpose |
 |---|---|
-| `index.html` | Single-file Planning Poker app (room entry, `?room=` invite links, WebSocket live participant roster; `<script id="planning-poker-core">` pure helpers + `<script id="planning-poker-app">` UI/WS controller) |
+| `index.html` | Single-file Planning Poker app (room entry, `?room=` invite links, live roster and private voting; `<script id="planning-poker-core">` pure helpers + `<script id="planning-poker-app">` UI/WS controller) |
 | `tests/` | Local test scripts (gitignored; kept out of the repository) |
 | `.github/workflows/deploy-pages.yml` | GitHub Actions workflow deploying `index.html` to GitHub Pages on pushes to `main` |
 | `AGENTS.md` | Session instructions loaded automatically for AI agents |
@@ -40,6 +40,7 @@ Full details in [docs/api-contract.md](docs/api-contract.md). Key invariants:
   - HTTP upgrade rejects invalid params with `400`, full room with `403`.
 - **Server → Client**: `welcome` (`userId`) always precedes `state` (full snapshot: `hostId`, `revealed`, optional `deck`, `users[]`, `votes`). Always **replace** state on `state`, never merge. `votes` is `null` until `revealed === true`.
 - **Client → Server**: `vote` (`value` must be a **string**, 1–64 trimmed chars), `reveal` (host-only), `reset` (host-only). Closing the socket is the only way to leave.
+- **Voting**: Card values are `"1"`, `"2"`, `"3"`, `"5"`, `"8"`, `"13"`, `"21"`, `"skip"`. Keep selection private to the connection. Use only `users[].hasVoted` for roster status and progress; Skip counts as voted. Lock on reveal and clear selection when the local user has not voted.
 - **Host & Reconnect**: First joiner is host; on disconnect, oldest remaining `seq` is promoted. Reconnects join as brand-new users (no resume, no host reclaim). Handle close code `1001` (`"server_shutdown"`) by retrying after a short delay.
 - **Health route**: `GET /health` sends **no CORS headers** — do not call it via cross-origin `fetch()` from the frontend.
 
