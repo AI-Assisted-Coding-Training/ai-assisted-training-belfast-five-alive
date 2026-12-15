@@ -34,6 +34,12 @@ Preflight check: Copilot Chat must reply to `Hello`.
 | `transcripts/` | Local meeting transcript input, summaries, and archive folders (contents gitignored) |
 | `AGENTS.md` | Instructions and quick context automatically loaded for AI agents |
 
+## Auto-reveal
+
+Hosts can turn on **Auto-reveal when everyone votes or skips**. After the last vote, the room waits briefly before revealing. If someone joins during that pause, the room waits for their vote too. **Reveal Votes** still works at any time before reveal.
+
+Auto-reveal stays on across round resets. It starts off when you enter a room, reconnect or become host.
+
 ## Connection recovery
 
 If you lose your connection, the room retries automatically. Choose **Reconnect now** to retry sooner or **Leave room** to stop. Rejoining starts a fresh session: previous votes and host status do not carry over. If you cannot join initially, check your connection and try again later; the room may be full or the service may still be starting.

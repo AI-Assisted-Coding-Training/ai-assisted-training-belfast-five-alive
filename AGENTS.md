@@ -43,6 +43,7 @@ Full details in [docs/api-contract.md](docs/api-contract.md). Key invariants:
 - **Voting**: Card values are `"1"`, `"2"`, `"3"`, `"5"`, `"8"`, `"13"`, `"21"`, `"skip"`. Keep selection private to the connection. Use only `users[].hasVoted` for roster status and progress; Skip counts as voted. Lock on reveal and clear selection when the local user has not voted.
 - **Host & Reconnect**: First joiner is host; on disconnect, oldest remaining `seq` is promoted. Unexpected disconnects retry with capped backoff; initial rejected upgrades return to entry (HTTP status is hidden). `clearConnection` clears participant state, including pending and confirmed votes. Reconnects are fresh joins, not host or vote restoration.
 - **Host UI**: Derive the badge and host panel from every snapshot's `hostId`. Announce changes only within a connection. Hosts can reveal any unrevealed round, even with zero votes, and reset after any vote or reveal. Only show `votes[user.id]` after reveal, using `textContent` (`skip` → Skipped, missing → No vote).
+- **Auto-reveal**: Off by default and local to the current host connection. Keep it across round resets, never across handovers or reconnects. Use only `hasVoted` on the latest non-empty roster and cancel pending reveals if eligibility changes.
 - **Health route**: `GET /health` sends **no CORS headers** — do not call it via cross-origin `fetch()` from the frontend.
 
 ## Repo Skills & Workflows
