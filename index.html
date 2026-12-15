@@ -515,8 +515,118 @@
       color: var(--text-secondary);
     }
 
+    .voting-panel {
+      margin-bottom: 22px;
+      padding: 16px;
+      border-radius: var(--radius-lg);
+      color: #fff;
+      background:
+        radial-gradient(circle at 88% 0%, #8254ad80, transparent 48%),
+        radial-gradient(1px 1px at 10px 7px, #fff9, transparent) 0 0 / 31px 37px,
+        linear-gradient(120deg, #211a49, #453079);
+    }
+
+    .voting-panel h3 {
+      margin: 0;
+      font-size: 1.08rem;
+    }
+
+    .vote-hint {
+      margin: 3px 0 16px;
+      font-size: 0.9rem;
+      color: #efeaff;
+    }
+
+    .vote-hint.is-locked {
+      color: #ffdf91;
+      font-weight: 700;
+    }
+
+    .vote-deck {
+      display: grid;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .vote-card {
+      position: relative;
+      min-height: 88px;
+      padding: 0;
+      border: 2px solid #cbb9ef;
+      border-radius: var(--radius-md);
+      background: linear-gradient(#fff, #f0eaff);
+      box-shadow: inset 0 0 0 3px #fff, inset 0 0 0 4px #ded4f5;
+      color: #392361;
+      font: 700 1.5rem Georgia, serif;
+      cursor: pointer;
+    }
+
+    .vote-card::before {
+      content: "";
+      position: absolute;
+      inset: 7px auto auto 7px;
+      width: 11px;
+      height: 11px;
+      background: currentColor;
+      clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%);
+    }
+
+    .vote-card[value="skip"] {
+      border-style: dashed;
+      background: #e4d6ff;
+      box-shadow: none;
+      font: 700 0.95rem var(--font-sans);
+    }
+
+    .vote-card[aria-pressed="true"] {
+      background: #ffe29e;
+      border-color: #ffcc64;
+      box-shadow: inset 0 0 0 2px #fff6d9;
+    }
+
+    .vote-card[aria-pressed="true"]::after {
+      content: "";
+      position: absolute;
+      inset: auto 10px 9px auto;
+      width: 7px;
+      height: 13px;
+      border: solid currentColor;
+      border-width: 0 3px 3px 0;
+      transform: rotate(45deg);
+    }
+
+    .vote-card:focus-visible {
+      outline-color: #fff;
+    }
+
+    .vote-card:disabled {
+      opacity: 0.75;
+      cursor: not-allowed;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .vote-card {
+        transition: transform 140ms ease-out;
+      }
+
+      .vote-card:enabled:is(:hover, [aria-pressed="true"]) {
+        transform: translateY(-4px);
+      }
+    }
+
+    @media (max-width: 600px) {
+      .vote-deck {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+
+      .vote-card {
+        min-height: 76px;
+      }
+    }
+
     .roster-header {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: center;
       gap: 12px;
@@ -863,6 +973,21 @@
           <input id="copy-fallback-input" class="text-input mono" type="text" readonly>
         </div>
 
+        <section class="voting-panel" aria-labelledby="vote-heading">
+          <h3 id="vote-heading">Your estimate</h3>
+          <p id="vote-hint" class="vote-hint" role="status"></p>
+          <div class="vote-deck" role="group" aria-labelledby="vote-heading" aria-describedby="vote-hint">
+            <button class="vote-card" type="button" value="1">1</button>
+            <button class="vote-card" type="button" value="2">2</button>
+            <button class="vote-card" type="button" value="3">3</button>
+            <button class="vote-card" type="button" value="5">5</button>
+            <button class="vote-card" type="button" value="8">8</button>
+            <button class="vote-card" type="button" value="13">13</button>
+            <button class="vote-card" type="button" value="21">21</button>
+            <button class="vote-card" type="button" value="skip">Skip</button>
+          </div>
+        </section>
+
         <section id="host-panel" class="host-panel" aria-labelledby="host-heading" hidden>
           <h3 id="host-heading" class="roster-title">You are the host</h3>
           <p id="host-controls-note">Reveal and reset are not available yet in this version.</p>
@@ -878,7 +1003,7 @@
 
         <div class="roster-header">
           <h3 class="roster-title">Participants</h3>
-          <span id="participant-count" class="count-badge" aria-label="Participant count">0</span>
+          <span id="participant-count" class="count-badge" role="status"></span>
         </div>
 
         <ul id="participant-list" class="participant-list" aria-label="Connected participants">
@@ -1260,6 +1385,8 @@
         copyFallback: document.getElementById('copy-fallback'),
         copyFallbackInput: document.getElementById('copy-fallback-input'),
         leaveRoomBtn: document.getElementById('leave-room-btn'),
+        voteHint: document.getElementById('vote-hint'),
+        voteCards: document.querySelectorAll('.vote-card'),
         participantCount: document.getElementById('participant-count'),
         participantList: document.getElementById('participant-list'),
         estimationTable: document.getElementById('estimation-table'),
@@ -1272,6 +1399,9 @@
         displayName: '',
         userId: null,
         roomState: null,
+        confirmedVote: null,
+        pendingVotes: [],
+        votingLocked: false,
         ws: null,
         connectionSeq: 0,
         intentionalClose: false,
@@ -1391,6 +1521,68 @@
         dom.copyFallback.hidden = true;
       }
 
+      function activeVote() {
+        return appState.pendingVotes.at(-1) ?? appState.confirmedVote;
+      }
+
+      function syncVoting(previousState) {
+        const { roomState, userId, pendingVotes } = appState;
+        const me = roomState.users.find((user) => user.id === userId);
+        appState.votingLocked = roomState.revealed;
+
+        if (roomState.revealed) {
+          // A replacement may have lost a race with reveal. Only reconcile our own card.
+          appState.confirmedVote = me?.hasVoted ? roomState.votes?.[userId] ?? null : null;
+          pendingVotes.length = 0;
+        } else if (!me?.hasVoted) {
+          // Another participant's update may arrive before our first vote is acknowledged.
+          if (previousState?.revealed || appState.confirmedVote !== null) {
+            pendingVotes.length = 0;
+          }
+          appState.confirmedVote = null;
+        } else if (pendingVotes.length && previousState) {
+          // Only a snapshot without a join, leave or another first vote can acknowledge ours.
+          const previousVotes = new Map(previousState.users.map((user) => [user.id, user.hasVoted]));
+          if (previousVotes.size === roomState.users.length && roomState.users.every(
+            (user) => user.id === userId || previousVotes.get(user.id) === user.hasVoted
+          )) {
+            appState.confirmedVote = pendingVotes.shift();
+          }
+        }
+      }
+
+      function renderVoting() {
+        const locked = appState.votingLocked;
+        const hint = locked
+          ? 'Voting is locked until the next round.'
+          : 'Pick a card or skip. Your choice is private and can change until reveal.';
+        if (dom.voteHint.textContent !== hint) {
+          dom.voteHint.textContent = hint;
+          dom.voteHint.classList.toggle('is-locked', locked);
+        }
+        for (const card of dom.voteCards) {
+          card.disabled = locked;
+          card.setAttribute('aria-pressed', String(card.value === activeVote()));
+        }
+      }
+
+      function handleVote(event) {
+        const { phase, ws, votingLocked } = appState;
+        const value = event.currentTarget.value;
+        if (phase !== 'room' || votingLocked || value === activeVote()) {
+          return;
+        }
+        if (ws?.readyState !== WebSocket.OPEN) {
+          setBanner(dom.roomErrorBanner, 'Cannot send your vote. You are not connected.');
+          return;
+        }
+
+        ws.send(JSON.stringify({ type: 'vote', value }));
+        appState.pendingVotes.push(value);
+        setBanner(dom.roomErrorBanner, '');
+        renderVoting();
+      }
+
       function createAvatar(userId) {
         const { motif, accent } = Core.participantAvatar(userId);
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1412,7 +1604,11 @@
       }
 
       function renderParticipants(participants, hostId, revealed) {
-        dom.participantCount.textContent = String(participants.length);
+        const voted = participants.filter((participant) => participant.hasVoted).length;
+        const progress = `${voted} of ${participants.length} voted`;
+        if (dom.participantCount.textContent !== progress) {
+          dom.participantCount.textContent = progress;
+        }
 
         const fragment = document.createDocumentFragment();
         for (const participant of participants) {
@@ -1475,6 +1671,7 @@
         const participants = Core.disambiguateParticipants(users);
         const isHost = hostId !== null && hostId === appState.userId;
         dom.roomHeading.textContent = appState.roomId || '';
+        renderVoting();
         dom.hostPanel.hidden = !isHost;
         renderParticipants(participants, hostId, revealed);
 
@@ -1560,6 +1757,8 @@
         appState.displayName = displayName;
         appState.userId = null;
         appState.roomState = null;
+        appState.confirmedVote = null;
+        appState.pendingVotes = [];
 
         dom.connectingRoomCode.textContent = roomId;
         showView('connecting');
@@ -1607,6 +1806,7 @@
           if (msg.type === 'state') {
             const previousState = appState.roomState;
             appState.roomState = Core.replaceRoomState(msg);
+            syncVoting(previousState);
 
             renderRoomView(previousState);
             if (appState.phase !== 'room') {
@@ -1620,7 +1820,16 @@
 
           if (msg.type === 'error' && typeof msg.message === 'string') {
             if (appState.phase === 'room') {
-              setBanner(dom.roomErrorBanner, msg.message);
+              if (msg.message === 'Voting is locked until reset') {
+                appState.pendingVotes.length = 0;
+                appState.votingLocked = true;
+              } else {
+                if (['Invalid vote message', 'Rate limit exceeded', 'Internal error'].includes(msg.message)) {
+                  appState.pendingVotes.shift();
+                }
+                setBanner(dom.roomErrorBanner, msg.message);
+              }
+              renderVoting();
             } else {
               setBanner(dom.entryErrorBanner, msg.message);
             }
@@ -1912,6 +2121,9 @@
         dom.cancelConnectBtn.addEventListener('click', handleCancelConnect);
         dom.leaveRoomBtn.addEventListener('click', handleLeaveRoom);
         dom.copyLinkBtn.addEventListener('click', handleCopyInviteLink);
+        for (const card of dom.voteCards) {
+          card.addEventListener('click', handleVote);
+        }
 
         window.addEventListener('pagehide', () => {
           closeSocketCleanly('page_unload');
