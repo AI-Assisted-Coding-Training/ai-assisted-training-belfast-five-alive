@@ -34,6 +34,10 @@ Preflight check: Copilot Chat must reply to `Hello`.
 | `transcripts/` | Local meeting transcript input, summaries, and archive folders (contents gitignored) |
 | `AGENTS.md` | Instructions and quick context automatically loaded for AI agents |
 
+## Mobile and keyboard access
+
+The room works on screens as narrow as 360px. Use Tab and Shift+Tab to move between controls, Enter or Space to choose a card, and Space to toggle auto-reveal. A checkmark identifies your choice. At the table, an open circle means **Waiting** and a solid diamond means **Voted**. Screen readers receive room changes, results and updated suggestions without exposing anyone's vote before reveal.
+
 ## Crystal ball reveal
 
 Each seat's crystal ball glows when a vote is cast, including Skip. On manual or automatic reveal, the balls pop open to show each score, **Skipped** or **No vote**. If at least two people chose a score and all scores match, a burst of stars celebrates unanimous consensus. With reduced motion enabled, results and the consensus message appear instantly without animation.
