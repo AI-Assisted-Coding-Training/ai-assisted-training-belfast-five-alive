@@ -584,6 +584,24 @@
       font-size: 0.9rem;
     }
 
+    .auto-reveal {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      width: fit-content;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+
+    .auto-reveal input {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
     .handover-banner {
       overflow-wrap: anywhere;
       background: var(--success-bg);
@@ -1109,6 +1127,10 @@
         <section id="host-panel" class="host-panel" aria-labelledby="host-heading" hidden>
           <h3 id="host-heading" class="roster-title">You are the host</h3>
           <p id="host-controls-note">Reveal at any time. Reset clears all votes and starts a new round.</p>
+          <label class="auto-reveal">
+            <input id="auto-reveal" type="checkbox" autocomplete="off" disabled>
+            Auto-reveal when everyone votes or skips
+          </label>
           <div class="room-controls">
             <button id="reveal-btn" class="btn btn-primary" type="button" aria-describedby="host-controls-note" disabled>Reveal Votes</button>
             <button id="reset-btn" class="btn btn-secondary" type="button" aria-describedby="host-controls-note" disabled>Reset Round</button>
@@ -1208,6 +1230,7 @@
         COPY_FEEDBACK_MS: 2500,
         JOIN_TIMEOUT_MS: 60000,
         NOTICE_MS: 10000,
+        AUTO_REVEAL_MS: 650,
         MAX_RETRY_MS: 15000,
         SLUG_ALPHABET: 'abcdefghijklmnopqrstuvwxyz0123456789',
         SLUG_SEGMENTS: 2,
@@ -1561,6 +1584,7 @@
         dismissErrorBtn: document.getElementById('dismiss-error-btn'),
         connectionStatus: document.getElementById('connection-status'),
         reconnectBtn: document.getElementById('reconnect-btn'),
+        autoReveal: document.getElementById('auto-reveal'),
         revealBtn: document.getElementById('reveal-btn'),
         resetBtn: document.getElementById('reset-btn'),
         roundStatus: document.getElementById('round-status'),
@@ -1591,6 +1615,9 @@
         confirmedVote: null,
         pendingVotes: [],
         votingLocked: false,
+        autoRevealEnabled: false,
+        autoRevealTimer: null,
+        pendingRoundAction: null,
         ws: null,
         connectionSeq: 0,
         connectionStatus: 'idle',
@@ -1787,10 +1814,42 @@
         renderVoting();
       }
 
-      function handleRoundAction(event) {
+      function cancelAutoReveal() {
+        window.clearTimeout(appState.autoRevealTimer);
+        appState.autoRevealTimer = null;
+      }
+
+      function clearHostSettings() {
+        cancelAutoReveal();
+        appState.pendingRoundAction = null;
+        appState.autoRevealEnabled = false;
+        dom.autoReveal.checked = false;
+        dom.autoReveal.disabled = true;
+      }
+
+      function canAutoReveal() {
+        const { autoRevealEnabled, pendingRoundAction, roomState, userId } = appState;
+        return autoRevealEnabled && !pendingRoundAction && userId !== null && roomState?.hostId === userId &&
+          !roomState.revealed && roomState.users.length > 0 && roomState.users.every((user) => user.hasVoted);
+      }
+
+      function syncAutoReveal() {
+        if (!canAutoReveal()) {
+          cancelAutoReveal();
+        } else if (appState.autoRevealTimer === null) {
+          appState.autoRevealTimer = window.setTimeout(() => {
+            appState.autoRevealTimer = null;
+            if (canAutoReveal()) {
+              sendRoundAction('reveal');
+            }
+          }, CONFIG.AUTO_REVEAL_MS);
+        }
+      }
+
+      function sendRoundAction(type) {
         const { phase, connectionStatus, ws, roomState, userId } = appState;
         if (phase !== 'room' || connectionStatus !== 'connected' || !userId ||
-            roomState?.hostId !== userId || event.currentTarget.disabled) {
+            roomState?.hostId !== userId || appState.pendingRoundAction) {
           return;
         }
         if (ws?.readyState !== WebSocket.OPEN) {
@@ -1798,15 +1857,24 @@
           return;
         }
 
-        const type = event.currentTarget === dom.revealBtn ? 'reveal' : 'reset';
+        cancelAutoReveal();
+        appState.pendingRoundAction = type;
         ws.send(JSON.stringify({ type }));
-        dismissRoomError();
+      }
+
+      function handleRoundAction(event) {
+        if (!event.currentTarget.disabled) {
+          dismissRoomError();
+          sendRoundAction(event.currentTarget === dom.revealBtn ? 'reveal' : 'reset');
+        }
       }
 
       function renderRoundControls(isHost) {
         const { revealed, users } = appState.roomState;
         const focused = document.activeElement;
         dom.hostPanel.hidden = !isHost;
+        dom.autoReveal.disabled = !isHost;
+        dom.autoReveal.checked = appState.autoRevealEnabled;
         dom.revealBtn.disabled = !isHost || revealed;
         dom.resetBtn.disabled = !isHost || (!revealed && !users.some((user) => user.hasVoted));
         if (isHost && focused === dom.revealBtn && revealed) {
@@ -2059,6 +2127,7 @@
         if (dom.hostPanel.contains(document.activeElement)) {
           dom.roomHeading.focus();
         }
+        clearHostSettings();
         dom.revealBtn.disabled = true;
         dom.resetBtn.disabled = true;
         dom.roundStatus.textContent = '';
@@ -2200,8 +2269,17 @@
           if (msg.type === 'state' && appState.userId !== null) {
             const previousState = appState.roomState;
             appState.roomState = Core.replaceRoomState(msg);
+            const { hostId, revealed, users } = appState.roomState;
+            if (previousState?.hostId !== hostId) {
+              clearHostSettings();
+            } else if ((appState.pendingRoundAction === 'reveal' && revealed) ||
+                       (appState.pendingRoundAction === 'reset' && !revealed && !users.some((user) => user.hasVoted))) {
+              // Joins and vote changes can arrive before the requested reveal or reset.
+              appState.pendingRoundAction = null;
+            }
             syncVoting(previousState);
             renderRoomView(previousState);
+            syncAutoReveal();
             if (appState.connectionStatus !== 'connected') {
               window.clearTimeout(appState.joinTimer);
               appState.retryCount = 0;
@@ -2225,6 +2303,12 @@
 
           if (msg.type === 'error' && typeof msg.message === 'string') {
             if (appState.phase === 'room') {
+              if (msg.message !== 'Voting is locked until reset' && msg.message !== 'Invalid vote message') {
+                appState.pendingRoundAction = null;
+              }
+              if (msg.message === 'Votes are already revealed' && appState.roomState?.revealed) {
+                return;
+              }
               if (msg.message === 'Voting is locked until reset') {
                 appState.pendingVotes.length = 0;
                 appState.votingLocked = true;
@@ -2485,6 +2569,10 @@
         dom.reconnectBtn.addEventListener('click', reconnectNow);
         dom.dismissErrorBtn.addEventListener('click', dismissRoomError);
         dom.copyLinkBtn.addEventListener('click', handleCopyInviteLink);
+        dom.autoReveal.addEventListener('change', () => {
+          appState.autoRevealEnabled = !dom.autoReveal.disabled && dom.autoReveal.checked;
+          syncAutoReveal();
+        });
         dom.revealBtn.addEventListener('click', handleRoundAction);
         dom.resetBtn.addEventListener('click', handleRoundAction);
         for (const card of dom.voteCards) {
