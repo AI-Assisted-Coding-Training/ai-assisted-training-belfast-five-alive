@@ -34,6 +34,10 @@ Preflight check: Copilot Chat must reply to `Hello`.
 | `transcripts/` | Local meeting transcript input, summaries, and archive folders (contents gitignored) |
 | `AGENTS.md` | Instructions and quick context automatically loaded for AI agents |
 
+## Suggested estimate
+
+After reveal, everyone sees the vote counts and a suggested Fibonacci score. With three or more numeric votes, the app leaves out one lowest and one highest score before averaging. It rounds to the nearest card, choosing the higher card on a tie. Skips and non-voters don't affect the average. The suggestion updates if someone leaves. Your team can always agree on a different score.
+
 ## Auto-reveal
 
 Hosts can turn on **Auto-reveal when everyone votes or skips**. After the last vote, the room waits briefly before revealing. If someone joins during that pause, the room waits for their vote too. **Reveal Votes** still works at any time before reveal.
