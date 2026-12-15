@@ -1,6 +1,7 @@
 ---
 name: implement
-description: Implement a GitHub Issue / Story end-to-end: fetch the ticket with gh CLI, check readiness and blocking dependencies, present an AC-traceable development plan for user approval, create a linked branch and update GitHub Project dashboard fields (Status, Assignees), implement with sensible tests, run happy-path and edge/negative verifications with evidence, request user review, create the PR via the create-pull-request skill, and verify Project Linked pull requests and status sync. Use whenever the user asks to implement, build, code, work on, or pick up a ticket, story, or GitHub issue.
+description: >-
+  Implement a GitHub Issue / Story end-to-end: fetch the ticket with gh CLI, check readiness and blocking dependencies, present an AC-traceable development plan for user approval, create a linked branch and update GitHub Project dashboard fields (Status, Assignees), implement with sensible tests, obtain a cross-model subagent review, run happy-path and edge/negative verifications with evidence, request user review, create the PR via the create-pull-request skill, and verify Project Linked pull requests and status sync. Use whenever the user asks to implement, build, code, work on, or pick up a ticket, story, or GitHub issue.
 ---
 
 # Implement Ticket
@@ -13,7 +14,7 @@ GitHub GraphQL queries and Project `#23` dashboard commands live in [references/
 
 1. **Two hard user gates — never skip them:**
    - **Plan approval gate (Step 2):** Never modify repository files, create branches/commits, or update GitHub Project status until the user explicitly approves the development plan.
-   - **Review & PR gate (Step 5):** Never create a pull request until you have run verifications, presented concrete evidence, and received explicit user confirmation to proceed.
+   - **Review & PR gate (Step 5):** Complete the independent review (Step 4.3) and verifications before requesting final user review. Never create a pull request without presenting concrete evidence and receiving explicit user confirmation to proceed.
 2. **Respect repository architecture and contracts:** Follow [AGENTS.md](../../../AGENTS.md), [docs/api-contract.md](../../../docs/api-contract.md), and [docs/development.md](../../../docs/development.md). Keep the entire application in the single static `index.html` file using plain HTML, CSS, and vanilla JavaScript (no frameworks, bundlers, or preprocessors).
 3. **Stay strictly within ticket scope:** Deliver every Acceptance Criterion completely and honour `## Out of Scope` so changes do not bleed into downstream stories. Do not fix unrelated pre-existing issues.
 4. **Pause on surprises:** If an unexpected blocker, backend contract quirk, or requirement ambiguity surfaces mid-implementation, stop and check in with the user rather than silently deviating from the approved plan.
@@ -101,6 +102,7 @@ Present a structured, concise **Development Plan** covering:
 3. **Out-of-Scope Guardrails**
    - Briefly list the ticket's `## Out of Scope` items that will intentionally **not** be implemented.
 4. **Testing & Evidence Plan**
+   - Name the independent reviewer model and reasoning effort selected in Step 4.3 so the user can approve them with the plan.
    - Specify where durable automated tests make sense to add and commit (e.g. lightweight Node or Playwright tests under `tests/`) vs. live browser/multi-tab verification over loopback HTTP (`127.0.0.1`), plus what evidence will be produced (AC matrix, test output, screenshots, or optional screencast).
 5. **Documentation Updates**
    - State whether [AGENTS.md](../../../AGENTS.md), [docs/development.md](../../../docs/development.md), or [README.md](../../../README.md) will need updates per `AGENTS.md`'s Session Hygiene rules.
@@ -131,7 +133,7 @@ Keep the Shared GitHub Project dashboard configured in [.backlog/config.json](..
 
 ---
 
-## Step 4 — Implement & Self-Review
+## Step 4 — Implement, Self-Review & Obtain Independent Review
 
 ### 4.1 Implement Cleanly
 
@@ -154,6 +156,19 @@ Before running final verifications and presenting to the user:
 - Review `git status -sb` and `git --no-pager diff` thoroughly.
 - Confirm every AC (`AC01..ACxx`) is implemented completely and nothing from `## Out of Scope` crept in.
 - Check for regressions in existing features, console warnings/errors, debug leftovers, or accidental files (`.backlog/` ticket drafts, `transcripts/` files, temp artifacts, `node_modules/`).
+
+### 4.3 Independent Subagent Review (Required)
+
+After self-review, spawn one read-only `code-review` subagent from a **different model family** than the model that implemented the ticket. Select the `task` parameters by implementing model, regardless of its reasoning effort:
+
+| Implementing model | Reviewer `model` | `reasoning_effort` |
+|---|---|---|
+| Any Astra variant | `gemini-4-neon` | `high` |
+| Any non-Astra model (default) | `gpt-6.3-astra` | `medium` |
+
+In the subagent prompt, direct the reviewer to follow the [code-review skill](../code-review/SKILL.md) at `.agents/skills/code-review/SKILL.md`. Supply the base branch, story, parent epic, scope exclusions and any available UI evidence. Request a review of the complete ticket change, including story and epic alignment, the Madam Fibonacci visual experience, and any verification gaps.
+
+Wait for the result before Step 5. Fix confirmed in-scope issues and include those fixes in verification. If the implementing family is unknown, the required reviewer cannot be selected, or the review cannot complete, stop and explain the blocker to the user. Do not silently substitute a model or skip review.
 
 ---
 
@@ -198,8 +213,9 @@ Present a clear review summary to the user:
 
 1. **What was implemented** (concise bullets + files changed).
 2. **AC & Edge-Case Verification Matrix** with concrete evidence.
-3. **Caveats or follow-ups** (if any).
-4. **How to preview locally** (e.g. `python3 -m http.server 8000 --bind 127.0.0.1` → `http://127.0.0.1:8000/`).
+3. **Independent review** (reviewer model and effort, story and epic fit, findings, fixes, unresolved concerns and optional visual polish).
+4. **Caveats or follow-ups** (if any).
+5. **How to preview locally** (e.g. `python3 -m http.server 8000 --bind 127.0.0.1` → `http://127.0.0.1:8000/`).
 
 Explicitly ask the user to review and confirm whether they are satisfied to create the PR or want changes. **Stop and wait.**
 
@@ -208,7 +224,7 @@ Explicitly ask the user to review and confirm whether they are satisfied to crea
 If the user asks for changes or refinements:
 
 1. Apply the requested edits on the feature branch.
-2. **Re-run all affected verifications** (and update the evidence/matrix) so results reflect the latest code.
+2. Have the independent reviewer check the edits using Step 4.3, then **re-run all affected verifications** and update the evidence/matrix.
 3. Re-present the updated summary and ask for confirmation again before moving to Step 6.
 
 ---

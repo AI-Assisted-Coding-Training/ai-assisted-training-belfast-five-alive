@@ -29,7 +29,7 @@ This repository is the **static frontend** for **Planning Poker**, an agile esti
 | `docs/meeting-summary.md` | Summary of the initial "Madam Fibonacci – Planning Poker" discovery meeting |
 | `.backlog/config.json` | GitHub Project `#23` metadata (local ticket files in `.backlog/` are gitignored) |
 | `transcripts/{in,out,archive}/` | Local transcript processing folders (contents gitignored) |
-| `.agents/skills/` | Repo skills (`backlog-assistant`, `create-pull-request`, `implement`, `process-transcripts`, `grilling`) |
+| `.agents/skills/` | Repo skills (`backlog-assistant`, `create-pull-request`, `implement`, `code-review`, `process-transcripts`, `grilling`) |
 
 ## Backend Contract Summary
 
@@ -45,7 +45,8 @@ Full details in [docs/api-contract.md](docs/api-contract.md). Key invariants:
 
 ## Repo Skills & Workflows
 
-- **Implement Ticket (`implement`)**: End-to-end Story delivery via `gh` CLI — fetches the ticket, checks readiness and blocking dependencies, presents an AC-traceable development plan for user approval, creates a linked `feature/<000N>/<short-description>` branch (`gh issue develop`), updates GitHub Project `#23` (`Status: In progress`, `Assignees`), implements with durable tests where sensible, verifies happy and edge/negative scenarios with evidence for user review, opens the PR via `create-pull-request` with `Closes #<N>`, and verifies Project `#23` `Linked pull requests` and status sync.
+- **Implement Ticket (`implement`)**: End-to-end Story delivery via `gh` CLI — fetches the ticket, checks readiness and blocking dependencies, presents an AC-traceable development plan for user approval, creates a linked `feature/<000N>/<short-description>` branch (`gh issue develop`), updates GitHub Project `#23` (`Status: In progress`, `Assignees`), implements with durable tests where sensible, obtains a different-family subagent review ([Step 4.3](.agents/skills/implement/SKILL.md#43-independent-subagent-review-required)), verifies happy and edge/negative scenarios with evidence for user review, opens the PR via `create-pull-request` with `Closes #<N>`, and verifies Project `#23` `Linked pull requests` and status sync.
+- **Code Review (`code-review`)**: [Read-only review](.agents/skills/code-review/SKILL.md) of correctness, parent epic intent and the visual quality of Madam Fibonacci. Look for rich graphics and purposeful animation while keeping voting fast, fair and accessible.
 - **Backlog (`backlog-assistant`)**: Create/refine/break down/fetch Epics and Stories in GitHub Issues + Project `#23` via `gh` CLI (requires `gh auth refresh -s project`). Never commit local `.backlog/` ticket markdowns; always follow the skill's approval gate before GitHub writes.
 - **Pull Requests (`create-pull-request`)**: Create GitHub PRs via `gh` CLI using branch pattern `feature/<xxxx>/<short-description>` (`<xxxx>` numeric ID) with a concise summary of what was implemented and a list of verifications already run against the branch.
 - **Transcripts (`process-transcripts`)**: Summarise `.vtt`/`.docx`/`.txt` files placed in `transcripts/in/` into `transcripts/out/` and archive originals.
