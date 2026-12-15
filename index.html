@@ -827,6 +827,36 @@
       gap: 10px;
     }
 
+    .invite-qr {
+      margin: 0 0 16px;
+      padding: 16px 0;
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-lg);
+      background: radial-gradient(ellipse, var(--bg-highlight), var(--bg-surface));
+      text-align: center;
+    }
+
+    .invite-qr svg {
+      display: block;
+      width: min(320px, 94%);
+      margin: 0 auto;
+      background: white;
+      fill: black;
+      forced-color-adjust: none;
+      box-shadow: 0 0 0 4px var(--bg-subtle), 0 0 0 5px var(--accent);
+    }
+
+    .invite-qr figcaption {
+      margin: 14px 12px 0;
+      color: var(--text-secondary);
+    }
+
+    .invite-qr strong {
+      display: block;
+      color: var(--accent);
+      font: 1.35rem Georgia, serif;
+    }
+
     .host-panel {
       margin-bottom: 20px;
       padding: 14px;
@@ -1823,6 +1853,10 @@
             <button id="copy-link-btn" class="btn btn-primary" type="button">
               Copy invite link
             </button>
+            <button id="toggle-qr-btn" class="btn btn-secondary" type="button"
+                    aria-expanded="false" aria-controls="invite-qr">
+              Show QR code
+            </button>
             <button id="leave-room-btn" class="btn btn-danger-outline" type="button">
               Leave room
             </button>
@@ -1835,6 +1869,17 @@
           </label>
           <input id="copy-fallback-input" class="text-input mono" type="text" readonly>
         </div>
+
+        <div id="qr-error" class="banner banner-error" role="alert" hidden></div>
+        <figure id="invite-qr" class="invite-qr" hidden>
+          <svg role="img" aria-label="QR code for this room's invite link" shape-rendering="crispEdges">
+            <path/>
+          </svg>
+          <figcaption>
+            <strong>Scan to join</strong>
+            Open the link with your phone camera, then confirm your display name.
+          </figcaption>
+        </figure>
 
         <div class="banner banner-invite room-feedback">
           <span id="connection-status" role="status"></span>
@@ -1983,7 +2028,7 @@
         </ul>
 
         <p class="room-footer-note">
-          Share the invite link above so your team can join this session.
+          Share the invite link or show the QR code above so your team can join this session.
         </p>
 
         <div id="room-live-region" class="sr-only" role="status" aria-live="polite"></div>
@@ -2129,9 +2174,201 @@
 
       function buildShareableRoomUrl(currentHref, roomId) {
         const url = new URL(currentHref);
+        url.search = '';
         url.searchParams.set('room', roomId);
         url.hash = '';
         return url.toString();
+      }
+
+      // QR Model 2, byte mode, medium error correction. Version 11 fits the
+      // deployed URL with a 128-character room code, including index.html.
+      const QR_SIZES = [
+        { version: 3, dataBytes: 44, blocks: 1, parityBytes: 26 },
+        { version: 4, dataBytes: 64, blocks: 2, parityBytes: 18 },
+        { version: 5, dataBytes: 86, blocks: 2, parityBytes: 24 },
+        { version: 6, dataBytes: 108, blocks: 4, parityBytes: 16 },
+        { version: 7, dataBytes: 124, blocks: 4, parityBytes: 18 },
+        { version: 8, dataBytes: 154, blocks: 4, parityBytes: 22 },
+        { version: 9, dataBytes: 182, blocks: 5, parityBytes: 22 },
+        { version: 10, dataBytes: 216, blocks: 5, parityBytes: 26 },
+        { version: 11, dataBytes: 254, blocks: 5, parityBytes: 30 },
+      ];
+
+      function qrMultiply(a, b) {
+        // Polynomial multiplication in the QR field GF(256).
+        let product = 0;
+        while (b) {
+          if (b & 1) product ^= a;
+          a = (a << 1) ^ (a & 128 ? 0x11d : 0);
+          b >>= 1;
+        }
+        return product;
+      }
+
+      function qrDataBits(bytes, { version, dataBytes, blocks, parityBytes }) {
+        const byteBits = (value) => value.toString(2).padStart(8, '0');
+        const count = bytes.length.toString(2).padStart(version < 10 ? 8 : 16, '0');
+        const payload = '0100' + count + bytes.map(byteBits).join('') + '0000';
+        const data = payload.match(/.{8}/g).map((bits) => parseInt(bits, 2));
+        for (let i = 0; data.length < dataBytes; i++) {
+          data.push(i % 2 ? 0x11 : 0xec);
+        }
+
+        // Reed-Solomon generator with consecutive powers of 2 as roots.
+        const generator = [1];
+        let root = 1;
+        for (let i = 0; i < parityBytes; i++) {
+          generator.push(0);
+          for (let j = generator.length - 1; j > 0; j--) {
+            generator[j] ^= qrMultiply(generator[j - 1], root);
+          }
+          root = qrMultiply(root, 2);
+        }
+
+        const chunks = [];
+        const parity = [];
+        const shortBlocks = blocks - dataBytes % blocks;
+        for (let i = 0; i < blocks; i++) {
+          const length = Math.floor(dataBytes / blocks) + (i < shortBlocks ? 0 : 1);
+          const chunk = data.splice(0, length);
+          const remainder = chunk.concat(Array(parityBytes).fill(0));
+          for (let j = 0; j < length; j++) {
+            const factor = remainder[j];
+            generator.forEach((coefficient, k) => {
+              remainder[j + k] ^= qrMultiply(coefficient, factor);
+            });
+          }
+          chunks.push(chunk);
+          parity.push(remainder.slice(length));
+        }
+
+        let bits = '';
+        for (const group of [chunks, parity]) {
+          for (let i = 0; i < group.at(-1).length; i++) {
+            for (const block of group) {
+              if (i < block.length) bits += byteBits(block[i]);
+            }
+          }
+        }
+        return bits;
+      }
+
+      function qrMetadata(value, width, polynomial) {
+        let remainder = value;
+        for (let i = 0; i < width; i++) {
+          remainder = (remainder << 1) ^ (remainder & (1 << (width - 1)) ? polynomial : 0);
+        }
+        return (value << width) | remainder;
+      }
+
+      function qrLayout(version, mask) {
+        const size = 17 + 4 * version;
+        const grid = Array.from({ length: size }, () => Array(size).fill(null));
+        for (let i = 0; i < size; i++) {
+          grid[6][i] = grid[i][6] = 1 - i % 2;
+        }
+
+        function square(cx, cy, radius, rings) {
+          for (let y = Math.max(0, cy - radius); y <= Math.min(size - 1, cy + radius); y++) {
+            for (let x = Math.max(0, cx - radius); x <= Math.min(size - 1, cx + radius); x++) {
+              grid[y][x] = rings[Math.max(Math.abs(x - cx), Math.abs(y - cy))];
+            }
+          }
+        }
+        for (const [x, y] of [[3, 3], [size - 4, 3], [3, size - 4]]) {
+          square(x, y, 4, [1, 1, 0, 1, 0]);
+        }
+        const last = size - 7;
+        const centers = version < 7 ? [6, last] : [6, (size - 1) / 2, last];
+        for (const y of centers) {
+          for (const x of centers) {
+            if ((x === 6 && (y === 6 || y === last)) || (y === 6 && x === last)) continue;
+            square(x, y, 2, [1, 0, 1]);
+          }
+        }
+
+        // Both copies of the format and version fields are reserved before data placement.
+        const format = qrMetadata(mask, 10, 0x537) ^ 0x5412;
+        for (let i = 0; i < 15; i++) {
+          const bit = (format >> i) & 1;
+          if (i < 8) {
+            grid[i < 6 ? i : i + 1][8] = grid[8][size - 1 - i] = bit;
+          } else {
+            grid[8][i === 8 ? 7 : 14 - i] = grid[size - 15 + i][8] = bit;
+          }
+        }
+        grid[size - 8][8] = 1;
+        if (version >= 7) {
+          const info = qrMetadata(version, 12, 0x1f25);
+          for (let i = 0; i < 18; i++) {
+            const x = size - 11 + i % 3;
+            const y = Math.floor(i / 3);
+            grid[y][x] = grid[x][y] = (info >> i) & 1;
+          }
+        }
+        return grid;
+      }
+
+      function qrPenalty(grid) {
+        let score = 0;
+        let dark = 0;
+        const size = grid.length;
+        for (let y = 0; y < size; y++) {
+          for (const line of [grid[y].join(''), grid.map((row) => row[y]).join('')]) {
+            for (const run of line.match(/0{5,}|1{5,}/g) || []) score += run.length - 2;
+            score += 40 * (line.match(/(?=10111010000|00001011101)/g) || []).length;
+          }
+          for (let x = 0; x < size; x++) {
+            const cell = grid[y][x];
+            dark += cell;
+            if (x && y && cell === grid[y][x - 1] && cell === grid[y - 1][x] && cell === grid[y - 1][x - 1]) {
+              score += 3;
+            }
+          }
+        }
+        return score + 10 * Math.floor(Math.abs(20 * dark / (size * size) - 10));
+      }
+
+      function buildInviteQr(url) {
+        const bytes = Array.from(new TextEncoder().encode(url));
+        const spec = QR_SIZES.find(({ version, dataBytes }) => bytes.length + (version < 10 ? 2 : 3) <= dataBytes);
+        if (!spec) throw new RangeError('Invite URL exceeds QR capacity');
+        const bits = qrDataBits(bytes, spec);
+        const masks = [
+          (x, y) => (x + y) % 2,
+          (x, y) => y % 2,
+          (x, y) => x % 3,
+          (x, y) => (x + y) % 3,
+          (x, y) => (Math.floor(y / 2) + Math.floor(x / 3)) % 2,
+          (x, y) => x * y % 2 + x * y % 3,
+          (x, y) => (x * y % 2 + x * y % 3) % 2,
+          (x, y) => ((x + y) % 2 + x * y % 3) % 2,
+        ];
+        let best;
+        let lowest = Infinity;
+        masks.forEach((mask, index) => {
+          const grid = qrLayout(spec.version, index);
+          let bit = 0;
+          let upwards = true;
+          // Zigzag through column pairs, skipping timing column 6 and all reserved cells.
+          for (let right = grid.length - 1; right > 0; right -= 2) {
+            if (right === 6) right--;
+            for (let row = 0; row < grid.length; row++) {
+              const y = upwards ? grid.length - 1 - row : row;
+              for (let x = right; x >= right - 1; x--) {
+                if (grid[y][x] !== null) continue;
+                grid[y][x] = Number(bits[bit++] === '1') ^ Number(mask(x, y) === 0);
+              }
+            }
+            upwards = !upwards;
+          }
+          const penalty = qrPenalty(grid);
+          if (penalty < lowest) {
+            best = grid;
+            lowest = penalty;
+          }
+        });
+        return best;
       }
 
       function buildCleanEntryUrl(currentHref) {
@@ -2332,6 +2569,7 @@
         generateRoomCode,
         getRoomCodeFromSearch,
         buildShareableRoomUrl,
+        buildInviteQr,
         buildCleanEntryUrl,
         buildWebSocketUrl,
         hashString,
@@ -2401,6 +2639,10 @@
         copyLinkBtn: document.getElementById('copy-link-btn'),
         copyFallback: document.getElementById('copy-fallback'),
         copyFallbackInput: document.getElementById('copy-fallback-input'),
+        toggleQrBtn: document.getElementById('toggle-qr-btn'),
+        inviteQr: document.getElementById('invite-qr'),
+        qrImage: document.querySelector('#invite-qr svg'),
+        qrError: document.getElementById('qr-error'),
         leaveRoomBtn: document.getElementById('leave-room-btn'),
         voteHint: document.getElementById('vote-hint'),
         voteCards: document.querySelectorAll('.vote-card'),
@@ -3182,6 +3424,7 @@
       function setConnectionStatus(status, message) {
         appState.connectionStatus = status;
         dom.connectionStatus.textContent = message;
+        dom.toggleQrBtn.disabled = status !== 'connected';
         dom.reconnectBtn.hidden = status !== 'disconnected' && status !== 'reconnecting';
         dom.reconnectBtn.disabled = status !== 'disconnected';
       }
@@ -3193,12 +3436,13 @@
         window.clearTimeout(appState.noticeTimer);
         dismissRoomError();
         resetCopyButtonState();
+        hideInviteQr();
         appState.connectionSeq += 1;
         const socket = appState.ws;
         appState.ws = null;
         appState.userId = null;
         appState.roomState = null;
-        if (dom.hostPanel.contains(document.activeElement)) {
+        if (document.activeElement === dom.toggleQrBtn || dom.hostPanel.contains(document.activeElement)) {
           dom.roomHeading.focus();
         }
         clearHostSettings();
@@ -3504,6 +3748,48 @@
         return copied;
       }
 
+      function hideInviteQr() {
+        dom.inviteQr.hidden = true;
+        dom.qrImage.querySelector('path').removeAttribute('d');
+        dom.toggleQrBtn.setAttribute('aria-expanded', 'false');
+        dom.toggleQrBtn.textContent = 'Show QR code';
+        setBanner(dom.qrError, '');
+      }
+
+      function handleToggleQr() {
+        if (!dom.inviteQr.hidden) {
+          hideInviteQr();
+          return;
+        }
+
+        const fallback = 'Could not display the QR code. Use Copy invite link or share the room code above.';
+        if (!window.TextEncoder || !window.SVGSVGElement || !/^https?:$/.test(window.location.protocol)) {
+          setBanner(dom.qrError, fallback);
+          return;
+        }
+        const url = Core.buildShareableRoomUrl(window.location.href, appState.roomId);
+        try {
+          const grid = Core.buildInviteQr(url);
+          let path = '';
+          grid.forEach((row, y) => {
+            row.forEach((dark, x) => {
+              if (dark) path += `M${x} ${y}h1v1h-1z`;
+            });
+          });
+          const size = grid.length + 8; // Four clear modules on each side.
+          dom.qrImage.setAttribute('viewBox', `-4 -4 ${size} ${size}`);
+          dom.qrImage.querySelector('path').setAttribute('d', path);
+        } catch (error) {
+          if (!(error instanceof RangeError || error instanceof DOMException)) throw error;
+          setBanner(dom.qrError, fallback);
+          return;
+        }
+        setBanner(dom.qrError, '');
+        dom.inviteQr.hidden = false;
+        dom.toggleQrBtn.setAttribute('aria-expanded', 'true');
+        dom.toggleQrBtn.textContent = 'Hide QR code';
+      }
+
       async function handleCopyInviteLink() {
         if (!appState.roomId || appState.phase !== 'room') {
           return;
@@ -3664,6 +3950,7 @@
         dom.reconnectBtn.addEventListener('click', reconnectNow);
         dom.dismissErrorBtn.addEventListener('click', dismissRoomError);
         dom.copyLinkBtn.addEventListener('click', handleCopyInviteLink);
+        dom.toggleQrBtn.addEventListener('click', handleToggleQr);
         dom.autoReveal.addEventListener('change', () => {
           appState.autoRevealEnabled = !dom.autoReveal.disabled && dom.autoReveal.checked;
           syncAutoReveal();

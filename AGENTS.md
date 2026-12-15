@@ -14,6 +14,7 @@ This repository is the **static frontend** for **Planning Poker**, an agile esti
 - Build the entire application as a single HTML file containing all HTML, CSS, and JavaScript.
 - Do not use frameworks (such as React), build systems, bundlers, or preprocessors — use plain HTML, CSS, and vanilla JavaScript only.
 - Use query parameters (`?room=...`) or hash fragments (`#...`) for room URLs — the app is served from a GitHub Pages sub-path without SPA server rewrites.
+- **QR invites**: Generate locally from the same absolute, room-only URL as Copy invite link. Preserve the Pages path, clear the image on connection teardown and keep display-name confirmation on entry.
 - **Accessibility**: Support 360px without horizontal scrolling, 44px minimum touch targets, visible keyboard focus, WCAG AA contrast and non-colour state cues. Keep live announcements concise and respect reduced motion for transitions as well as animations.
 
 ## Repository Map

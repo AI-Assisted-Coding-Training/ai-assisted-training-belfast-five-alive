@@ -34,6 +34,12 @@ Preflight check: Copilot Chat must reply to `Hello`.
 | `transcripts/` | Local meeting transcript input, summaries, and archive folders (contents gitignored) |
 | `AGENTS.md` | Instructions and quick context automatically loaded for AI agents |
 
+## Invite someone by QR code
+
+Anyone in a room can choose **Show QR code** beside **Copy invite link**. Scan it with a phone camera, open the link, enter or confirm your display name and select **Join room**. Choose **Hide QR code** when finished.
+
+The browser generates the code locally. It contains only the room invite link, not names or votes. If scanning isn't available, share the link or room code instead.
+
 ## Mobile and keyboard access
 
 The room works on screens as narrow as 360px. Use Tab and Shift+Tab to move between controls, Enter or Space to choose a card, and Space to toggle auto-reveal. A checkmark identifies your choice. At the table, an open circle means **Waiting** and a solid diamond means **Voted**. Screen readers receive room changes, results and updated suggestions without exposing anyone's vote before reveal.
