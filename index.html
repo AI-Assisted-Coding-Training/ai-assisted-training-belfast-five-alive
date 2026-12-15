@@ -505,6 +505,18 @@
       border-radius: var(--radius-md);
     }
 
+    .round-status:not(:empty) {
+      margin-bottom: 20px;
+      color: var(--text-secondary);
+      text-align: center;
+    }
+
+    .host-panel .btn:disabled {
+      background: var(--bg-surface);
+      color: var(--text-muted);
+      border-color: var(--border-default);
+    }
+
     .host-panel p {
       margin: 4px 0 12px;
       color: var(--text-secondary);
@@ -787,6 +799,24 @@
       font-weight: 600;
     }
 
+    .seat-status.is-revealed {
+      max-width: 100%;
+      padding: 4px 12px;
+      border: 1px solid currentColor;
+      border-radius: var(--radius-sm);
+      font-size: 1rem;
+    }
+
+    .seat-status.is-revealed.has-voted {
+      color: var(--accent);
+      background: var(--bg-page);
+      font-size: 1.25rem;
+    }
+
+    .seat-status.is-skipped {
+      border-style: dashed;
+    }
+
     .room-footer-note {
       margin: 14px 0 0;
       padding-top: 10px;
@@ -1017,12 +1047,14 @@
 
         <section id="host-panel" class="host-panel" aria-labelledby="host-heading" hidden>
           <h3 id="host-heading" class="roster-title">You are the host</h3>
-          <p id="host-controls-note">Reveal and reset are not available yet in this version.</p>
+          <p id="host-controls-note">Reveal at any time. Reset clears all votes and starts a new round.</p>
           <div class="room-controls">
-            <button class="btn btn-secondary" type="button" aria-describedby="host-controls-note" disabled>Reveal Votes</button>
-            <button class="btn btn-secondary" type="button" aria-describedby="host-controls-note" disabled>Reset Round</button>
+            <button id="reveal-btn" class="btn btn-primary" type="button" aria-describedby="host-controls-note" disabled>Reveal Votes</button>
+            <button id="reset-btn" class="btn btn-secondary" type="button" aria-describedby="host-controls-note" disabled>Reset Round</button>
           </div>
         </section>
+
+        <div id="round-status" class="round-status" role="status"></div>
 
         <div role="status" aria-live="polite">
           <div id="handover-banner" class="banner handover-banner" hidden></div>
@@ -1415,6 +1447,9 @@
         dismissErrorBtn: document.getElementById('dismiss-error-btn'),
         connectionStatus: document.getElementById('connection-status'),
         reconnectBtn: document.getElementById('reconnect-btn'),
+        revealBtn: document.getElementById('reveal-btn'),
+        resetBtn: document.getElementById('reset-btn'),
+        roundStatus: document.getElementById('round-status'),
         copyLinkBtn: document.getElementById('copy-link-btn'),
         copyFallback: document.getElementById('copy-fallback'),
         copyFallbackInput: document.getElementById('copy-fallback-input'),
@@ -1606,6 +1641,9 @@
           dom.voteHint.textContent = hint;
           dom.voteHint.classList.toggle('is-locked', locked);
         }
+        if (locked && document.activeElement.matches('.vote-card')) {
+          dom.roomHeading.focus();
+        }
         for (const card of dom.voteCards) {
           card.disabled = locked;
           card.setAttribute('aria-pressed', String(card.value === activeVote()));
@@ -1629,6 +1667,49 @@
         renderVoting();
       }
 
+      function handleRoundAction(event) {
+        const { phase, connectionStatus, ws, roomState, userId } = appState;
+        if (phase !== 'room' || connectionStatus !== 'connected' || !userId ||
+            roomState?.hostId !== userId || event.currentTarget.disabled) {
+          return;
+        }
+        if (ws?.readyState !== WebSocket.OPEN) {
+          showRoomError('Cannot update the round. You are not connected.');
+          return;
+        }
+
+        const type = event.currentTarget === dom.revealBtn ? 'reveal' : 'reset';
+        ws.send(JSON.stringify({ type }));
+        dismissRoomError();
+      }
+
+      function renderRoundControls(isHost) {
+        const { revealed, users, votes } = appState.roomState;
+        const focused = document.activeElement;
+        dom.hostPanel.hidden = !isHost;
+        dom.revealBtn.disabled = !isHost || revealed;
+        dom.resetBtn.disabled = !isHost || (!revealed && !users.some((user) => user.hasVoted));
+        if (isHost && focused === dom.revealBtn && revealed) {
+          dom.resetBtn.focus();
+        } else if (isHost && focused === dom.resetBtn && dom.resetBtn.disabled) {
+          dom.revealBtn.focus();
+        }
+
+        const messages = [];
+        if (revealed && votes && Object.keys(votes).length === 0) {
+          messages.push('No votes were cast this round.');
+        }
+        if (!isHost) {
+          messages.push(revealed
+            ? 'Waiting for the host to reset the round.'
+            : 'Waiting for the host to reveal votes.');
+        }
+        const status = messages.join(' ');
+        if (dom.roundStatus.textContent !== status) {
+          dom.roundStatus.textContent = status;
+        }
+      }
+
       function createAvatar(userId) {
         const { motif, accent } = Core.participantAvatar(userId);
         const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -1649,7 +1730,7 @@
         setBanner(dom.handoverBanner, '');
       }
 
-      function renderParticipants(participants, hostId, revealed) {
+      function renderParticipants(participants, hostId, revealed, votes) {
         const voted = participants.filter((participant) => participant.hasVoted).length;
         const progress = `${voted} of ${participants.length} voted`;
         if (dom.participantCount.textContent !== progress) {
@@ -1699,9 +1780,14 @@
           const status = document.createElement('span');
           status.className = 'seat-status';
           status.classList.toggle('has-voted', participant.hasVoted);
-          status.textContent = participant.hasVoted
-            ? (revealed ? 'Revealed' : 'Voted')
-            : (revealed ? 'No vote' : 'Waiting');
+          if (revealed) {
+            const vote = votes?.[participant.id];
+            status.classList.add('is-revealed');
+            status.classList.toggle('is-skipped', vote === 'skip');
+            status.textContent = vote === 'skip' ? 'Skipped' : vote ?? 'No vote';
+          } else {
+            status.textContent = participant.hasVoted ? 'Voted' : 'Waiting';
+          }
           item.appendChild(status);
 
           fragment.appendChild(item);
@@ -1713,13 +1799,13 @@
       }
 
       function renderRoomView(previousState) {
-        const { users, hostId, revealed } = appState.roomState;
+        const { users, hostId, revealed, votes } = appState.roomState;
         const participants = Core.disambiguateParticipants(users);
         const isHost = hostId !== null && hostId === appState.userId;
         dom.roomHeading.textContent = appState.roomId || '';
         renderVoting();
-        dom.hostPanel.hidden = !isHost;
-        renderParticipants(participants, hostId, revealed);
+        renderRoundControls(isHost);
+        renderParticipants(participants, hostId, revealed, votes);
 
         if (previousState && previousState.hostId !== hostId) {
           clearHandover();
@@ -1811,6 +1897,12 @@
         appState.ws = null;
         appState.userId = null;
         appState.roomState = null;
+        if (dom.hostPanel.contains(document.activeElement)) {
+          dom.roomHeading.focus();
+        }
+        dom.revealBtn.disabled = true;
+        dom.resetBtn.disabled = true;
+        dom.roundStatus.textContent = '';
         appState.confirmedVote = null;
         appState.pendingVotes.length = 0;
         appState.votingLocked = false;
@@ -1831,9 +1923,6 @@
         clearConnection('connection_lost');
         clearHandover();
         dom.hostPanel.hidden = true;
-        if (document.activeElement.matches('.vote-card')) {
-          dom.roomHeading.focus();
-        }
         renderVoting();
         renderParticipants([], null, false);
         if (appState.phase === 'connecting') {
@@ -2236,6 +2325,8 @@
         dom.reconnectBtn.addEventListener('click', reconnectNow);
         dom.dismissErrorBtn.addEventListener('click', dismissRoomError);
         dom.copyLinkBtn.addEventListener('click', handleCopyInviteLink);
+        dom.revealBtn.addEventListener('click', handleRoundAction);
+        dom.resetBtn.addEventListener('click', handleRoundAction);
         for (const card of dom.voteCards) {
           card.addEventListener('click', handleVote);
         }

@@ -19,7 +19,7 @@ This repository is the **static frontend** for **Planning Poker**, an agile esti
 
 | Path | Purpose |
 |---|---|
-| `index.html` | Single-file Madam Fibonacci app (room entry, `?room=` invites, private voting, host handover, connection recovery, error alerts and live table with inline SVG avatars keyed by `user.id`; `<script id="planning-poker-core">` pure helpers + `<script id="planning-poker-app">` UI/WS controller) |
+| `index.html` | Single-file Madam Fibonacci app (room entry, `?room=` invites, private voting, host reveal/reset and handover, connection recovery, error alerts and live table with inline SVG avatars keyed by `user.id`; `<script id="planning-poker-core">` pure helpers + `<script id="planning-poker-app">` UI/WS controller) |
 | `tests/` | Local test scripts (gitignored; kept out of the repository) |
 | `.github/workflows/deploy-pages.yml` | GitHub Actions workflow deploying `index.html` to GitHub Pages on pushes to `main` |
 | `AGENTS.md` | Session instructions loaded automatically for AI agents |
@@ -42,7 +42,7 @@ Full details in [docs/api-contract.md](docs/api-contract.md). Key invariants:
 - **Client → Server**: `vote` (`value` must be a **string**, 1–64 trimmed chars), `reveal` (host-only), `reset` (host-only). Closing the socket is the only way to leave.
 - **Voting**: Card values are `"1"`, `"2"`, `"3"`, `"5"`, `"8"`, `"13"`, `"21"`, `"skip"`. Keep selection private to the connection. Use only `users[].hasVoted` for roster status and progress; Skip counts as voted. Lock on reveal and clear selection when the local user has not voted.
 - **Host & Reconnect**: First joiner is host; on disconnect, oldest remaining `seq` is promoted. Unexpected disconnects retry with capped backoff; initial rejected upgrades return to entry (HTTP status is hidden). `clearConnection` clears participant state, including pending and confirmed votes. Reconnects are fresh joins, not host or vote restoration.
-- **Host UI**: Derive the badge and host panel from every snapshot's `hostId`. Announce changes only within a connection. Reveal and reset are disabled placeholders until Story `#7`.
+- **Host UI**: Derive the badge and host panel from every snapshot's `hostId`. Announce changes only within a connection. Hosts can reveal any unrevealed round, even with zero votes, and reset after any vote or reveal. Only show `votes[user.id]` after reveal, using `textContent` (`skip` → Skipped, missing → No vote).
 - **Health route**: `GET /health` sends **no CORS headers** — do not call it via cross-origin `fetch()` from the frontend.
 
 ## Repo Skills & Workflows
