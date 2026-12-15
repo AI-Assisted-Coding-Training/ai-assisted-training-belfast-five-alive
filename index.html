@@ -442,6 +442,27 @@
       gap: 10px;
     }
 
+    .host-panel {
+      margin-bottom: 20px;
+      padding: 14px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-md);
+    }
+
+    .host-panel p {
+      margin: 4px 0 12px;
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    .handover-banner {
+      overflow-wrap: anywhere;
+      background: var(--success-bg);
+      color: var(--success-text);
+      border-color: var(--success-border);
+    }
+
     .copy-fallback {
       margin-bottom: 18px;
       padding: 12px 14px;
@@ -543,7 +564,8 @@
       font-weight: 600;
     }
 
-    .you-badge {
+    .you-badge,
+    .host-badge {
       flex-shrink: 0;
       padding: 2px 10px;
       border-radius: 999px;
@@ -552,6 +574,10 @@
       font-size: 0.78rem;
       font-weight: 700;
       letter-spacing: 0.02em;
+    }
+
+    .host-badge {
+      background: var(--success-text);
     }
 
     .room-footer-note {
@@ -701,6 +727,19 @@
             Clipboard access was blocked — copy this invite link manually:
           </label>
           <input id="copy-fallback-input" class="text-input mono" type="text" readonly>
+        </div>
+
+        <section id="host-panel" class="host-panel" aria-labelledby="host-heading" hidden>
+          <h3 id="host-heading" class="roster-title">You are the host</h3>
+          <p id="host-controls-note">Reveal and reset are not available yet in this version.</p>
+          <div class="room-controls">
+            <button class="btn btn-secondary" type="button" aria-describedby="host-controls-note" disabled>Reveal Votes</button>
+            <button class="btn btn-secondary" type="button" aria-describedby="host-controls-note" disabled>Reset Round</button>
+          </div>
+        </section>
+
+        <div role="status" aria-live="polite">
+          <div id="handover-banner" class="banner handover-banner" hidden></div>
         </div>
 
         <div class="roster-header">
@@ -1023,6 +1062,8 @@
         roomView: document.getElementById('room-view'),
         roomHeading: document.getElementById('room-heading'),
         roomErrorBanner: document.getElementById('room-error-banner'),
+        handoverBanner: document.getElementById('handover-banner'),
+        hostPanel: document.getElementById('host-panel'),
         copyLinkBtn: document.getElementById('copy-link-btn'),
         copyFallback: document.getElementById('copy-fallback'),
         copyFallbackInput: document.getElementById('copy-fallback-input'),
@@ -1042,6 +1083,7 @@
         connectionSeq: 0,
         intentionalClose: false,
         copyResetTimer: null,
+        handoverTimer: null,
         inviteMode: false,
       };
 
@@ -1127,6 +1169,10 @@
       }
 
       function showView(phase) {
+        if (phase !== 'room') {
+          clearHandover();
+          dom.hostPanel.hidden = true;
+        }
         appState.phase = phase;
         dom.entryView.hidden = phase !== 'entry';
         dom.connectingView.hidden = phase !== 'connecting';
@@ -1152,14 +1198,17 @@
         dom.copyFallback.hidden = true;
       }
 
-      function renderParticipants() {
-        const users = appState.roomState ? appState.roomState.users : [];
-        const disambiguated = Core.disambiguateParticipants(users);
+      function clearHandover() {
+        window.clearTimeout(appState.handoverTimer);
+        appState.handoverTimer = null;
+        setBanner(dom.handoverBanner, '');
+      }
 
-        dom.participantCount.textContent = String(disambiguated.length);
+      function renderParticipants(participants, hostId) {
+        dom.participantCount.textContent = String(participants.length);
 
         const fragment = document.createDocumentFragment();
-        for (const participant of disambiguated) {
+        for (const participant of participants) {
           const isMe = appState.userId !== null && participant.id === appState.userId;
 
           const item = document.createElement('li');
@@ -1189,6 +1238,13 @@
 
           item.appendChild(identity);
 
+          if (participant.id === hostId) {
+            const hostBadge = document.createElement('span');
+            hostBadge.className = 'host-badge';
+            hostBadge.textContent = 'Host';
+            item.appendChild(hostBadge);
+          }
+
           if (isMe) {
             const youBadge = document.createElement('span');
             youBadge.className = 'you-badge';
@@ -1202,9 +1258,28 @@
         dom.participantList.replaceChildren(fragment);
       }
 
-      function renderRoomView() {
+      function renderRoomView(previousState) {
+        const { users, hostId } = appState.roomState;
+        const participants = Core.disambiguateParticipants(users);
+        const isHost = hostId !== null && hostId === appState.userId;
         dom.roomHeading.textContent = appState.roomId || '';
-        renderParticipants();
+        dom.hostPanel.hidden = !isHost;
+        renderParticipants(participants, hostId);
+
+        if (previousState && previousState.hostId !== hostId) {
+          clearHandover();
+          if (isHost && ['Only the host can reveal votes', 'Only the host can reset votes']
+            .includes(dom.roomErrorBanner.textContent)) {
+            setBanner(dom.roomErrorBanner, '');
+          }
+          const host = participants.find((participant) => participant.id === hostId);
+          if (host) {
+            setBanner(dom.handoverBanner, isHost
+              ? 'You are now the host.'
+              : `${host.displayLabel} is now the host.`);
+            appState.handoverTimer = window.setTimeout(clearHandover, 6000);
+          }
+        }
       }
 
       function announceRosterChange(prevState, nextState) {
@@ -1321,13 +1396,11 @@
             const previousState = appState.roomState;
             appState.roomState = Core.replaceRoomState(msg);
 
-            const enteringRoom = appState.phase !== 'room';
-            if (enteringRoom) {
+            renderRoomView(previousState);
+            if (appState.phase !== 'room') {
               showView('room');
-              renderRoomView();
               dom.roomHeading.focus();
             } else {
-              renderRoomView();
               announceRosterChange(previousState, appState.roomState);
             }
             return;

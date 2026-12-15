@@ -6,11 +6,12 @@ This guide supplements [AGENTS.md](../AGENTS.md) and [docs/api-contract.md](./ap
 
 ## 1. Current Repository State
 
-As of Story `#5` ("Create and join estimation room via link"):
+As of Stories `#5` (room entry) and `#8` (host handover):
 
 - **Application code**: `index.html` hosts the live single-file WebSocket Planning Poker frontend (plain HTML, CSS, vanilla JS). Internally it separates pure helpers (`<script id="planning-poker-core">`, exposed as `window.PlanningPokerCore`) from DOM and WebSocket wiring (`<script id="planning-poker-app">`).
   - **Implemented**: Entry screen (create new room / join existing room), trimmed 1–32 char display name validation with `localStorage` persistence (`planningPoker.displayName`), auto-lowercased room code validation, `?room=<roomId>` URL sync relative to current path, connecting feedback with cancel, live WebSocket participant roster (`deck=fibonacci`, wholesale `state` replacement, `"You"` badge, deterministic fun adjective disambiguation for duplicate names), copy invite link with fallback, and clean leave-room disconnect.
-  - **Upcoming stories**: Voting (`#6`), reveal/reset/auto-reveal (`#7`, `#10`), host role/handover UI (`#8`), suggested Fibonacci estimate (`#9`), Madam Fibonacci theme & animations (`#11`, `#12`), reconnect/error recovery (`#13`), and mobile/colour-blind hardening (`#14`).
+  - **Host handover**: Every snapshot updates the Host badge and host-only panel. A change of `hostId` within the same connection triggers a six-second polite announcement using the roster's disambiguated label. The initial snapshot, including after rejoining, never triggers a handover. Reveal Votes and Reset Round are disabled placeholders until `#7`.
+  - **Upcoming stories**: Voting (`#6`), reveal/reset/auto-reveal (`#7`, `#10`), suggested Fibonacci estimate (`#9`), Madam Fibonacci theme & animations (`#11`, `#12`), reconnect/error recovery (`#13`), and mobile/colour-blind hardening (`#14`).
 - **Local tests**: `tests/` is gitignored so ad-hoc or local Node/browser test scripts can live under `tests/` without being committed to the repository.
 - **CI / Deployment workflow**: `.github/workflows/deploy-pages.yml` uses a two-job (`build` → `deploy`) GitHub Pages workflow with Node 24-native actions, staging only `index.html` (plus `.nojekyll`) into `_site/` on pushes to `main` (or manual `workflow_dispatch`).
 - **Backlog**: Managed in GitHub Issues for `AI-Assisted-Coding-Training/ai-assisted-training-belfast-five-alive` and Shared GitHub Project `#23` ("Planning Poker").
@@ -129,6 +130,6 @@ When validating frontend changes, verify with **at least two browser tabs/window
 - [ ] **Voting**: Vote in both tabs; verify `hasVoted` indicators appear while vote values remain hidden pre-reveal; change vote before reveal.
 - [ ] **Reveal & Lock**: Reveal as host; verify all votes display accurately (and verify non-host cannot reveal, and voting is locked while revealed).
 - [ ] **Reset**: Reset as host; verify votes clear and voting re-enables.
-- [ ] **Host Handoff**: Close host tab; verify second tab automatically receives host controls without page reload.
+- [ ] **Host Handoff**: Join as A, B and C in order. Verify only A sees the host panel. Leave or close A; B sees “You are now the host” and the panel without a reload. C sees B's roster label in the banner and the Host badge moves to B. Rejoin A and confirm B remains host and A sees no handover banner. Repeat with duplicate names. Verify permission errors appear in the room alert without ending the session.
 - [ ] **Edge Cases**: Duplicate display names, reveal with 0 votes, long names (32 chars), special characters in names (XSS check), disconnect/reconnect feedback.
 - [ ] **Responsive & Accessible**: Keyboard navigation through cards/controls, clear focus states, usable at mobile (~375px) and desktop widths.
