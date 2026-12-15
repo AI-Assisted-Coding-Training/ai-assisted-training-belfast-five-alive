@@ -511,6 +511,67 @@
       text-align: center;
     }
 
+    .round-summary {
+      margin-bottom: 20px;
+      padding: 16px;
+      border: 1px solid var(--accent-soft);
+      border-radius: var(--radius-lg);
+      background: linear-gradient(125deg, var(--bg-highlight), var(--bg-surface));
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+      overflow-wrap: anywhere;
+    }
+
+    .suggestion {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      row-gap: 4px;
+    }
+
+    .suggestion-score {
+      grid-area: 1 / 1 / 4;
+      align-self: center;
+      margin-right: 12px;
+      display: grid;
+      place-items: center;
+      width: 4rem;
+      aspect-ratio: 1;
+      border: 2px solid var(--accent);
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 25%, #7652ac, var(--bg-page) 75%);
+      box-shadow: 0 0 18px #b685ff55;
+      color: var(--text-primary);
+      font-family: Georgia, serif;
+      font-size: 2rem;
+      font-weight: 800;
+    }
+
+    .suggestion h3, .suggestion p {
+      grid-column: 2;
+      margin: 0;
+    }
+
+    .suggestion h3 {
+      color: var(--accent);
+    }
+
+    .vote-breakdown {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin: 12px 0 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .vote-breakdown li {
+      padding: 3px 9px;
+      background: var(--bg-page);
+      border: 1px solid var(--border-default);
+      border-radius: var(--radius-sm);
+      font-variant-numeric: tabular-nums;
+    }
+
     .host-panel .btn:disabled {
       background: var(--bg-surface);
       color: var(--text-muted);
@@ -521,6 +582,24 @@
       margin: 4px 0 12px;
       color: var(--text-secondary);
       font-size: 0.9rem;
+    }
+
+    .auto-reveal {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      width: fit-content;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+
+    .auto-reveal input {
+      flex: none;
+      width: 20px;
+      height: 20px;
+      accent-color: var(--accent);
+      cursor: pointer;
     }
 
     .handover-banner {
@@ -1161,6 +1240,10 @@
         <section id="host-panel" class="host-panel" aria-labelledby="host-heading" hidden>
           <h3 id="host-heading" class="roster-title">You are the host</h3>
           <p id="host-controls-note">Reveal at any time. Reset clears all votes and starts a new round.</p>
+          <label class="auto-reveal">
+            <input id="auto-reveal" type="checkbox" autocomplete="off" disabled>
+            Auto-reveal when everyone votes or skips
+          </label>
           <div class="room-controls">
             <button id="reveal-btn" class="btn btn-primary" type="button" aria-describedby="host-controls-note" disabled>Reveal Votes</button>
             <button id="reset-btn" class="btn btn-secondary" type="button" aria-describedby="host-controls-note" disabled>Reset Round</button>
@@ -1171,6 +1254,18 @@
 
         <div role="status" aria-live="polite">
           <div id="handover-banner" class="banner handover-banner" hidden></div>
+        </div>
+
+        <div aria-live="polite" aria-atomic="true">
+          <section id="round-summary" class="round-summary" aria-labelledby="summary-heading" hidden>
+            <div class="suggestion">
+              <h3 id="summary-heading" class="roster-title"></h3>
+              <span id="suggestion-score" class="suggestion-score"></span>
+              <p id="suggestion-note"></p>
+              <p id="trim-note" hidden></p>
+            </div>
+            <ul id="vote-breakdown" class="vote-breakdown" aria-label="Vote counts"></ul>
+          </section>
         </div>
 
         <div class="roster-header">
@@ -1286,6 +1381,7 @@
         COPY_FEEDBACK_MS: 2500,
         JOIN_TIMEOUT_MS: 60000,
         NOTICE_MS: 10000,
+        AUTO_REVEAL_MS: 650,
         MAX_RETRY_MS: 15000,
         SLUG_ALPHABET: 'abcdefghijklmnopqrstuvwxyz0123456789',
         SLUG_SEGMENTS: 2,
@@ -1510,13 +1606,57 @@
         });
       }
 
+      const FIBONACCI = [1, 2, 3, 5, 8, 13, 21];
+
+      function isNumericVote(vote) {
+        return typeof vote === 'string' && /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(vote.trim());
+      }
+
       function unanimousScore({ revealed, votes }) {
         if (!revealed || !votes) {
           return null;
         }
-        const scores = Object.values(votes).filter((vote) =>
-          ['1', '2', '3', '5', '8', '13', '21'].includes(vote));
-        return scores.length >= 2 && new Set(scores).size === 1 ? scores[0] : null;
+        const scores = Object.values(votes).filter(isNumericVote);
+        return scores.length >= 2 && new Set(scores).size === 1 && FIBONACCI.map(String).includes(scores[0])
+          ? scores[0] : null;
+      }
+
+      function summarizeVotes(users, votes) {
+        const scores = [];
+        let skipped = 0;
+        let missing = 0;
+        let other = 0;
+        for (const { id } of users) {
+          const vote = votes?.[id];
+          if (vote === undefined) {
+            missing++;
+          } else if (vote === 'skip') {
+            skipped++;
+          } else if (isNumericVote(vote)) {
+            scores.push(Number(vote));
+          } else {
+            other++;
+          }
+        }
+
+        scores.sort((a, b) => a - b);
+        const counts = new Map();
+        for (const score of scores) {
+          counts.set(score, (counts.get(score) ?? 0) + 1);
+        }
+
+        const trimmed = scores.length >= 3 ? [scores[0], scores.at(-1)] : null;
+        const included = trimmed ? scores.slice(1, -1) : scores;
+        let estimate = null;
+        if (included.length) {
+          const mean = included.reduce((sum, score) => sum + score, 0) / included.length;
+          estimate = FIBONACCI[0];
+          for (const next of FIBONACCI.slice(1)) {
+            if (mean < (estimate + next) / 2) break;
+            estimate = next;
+          }
+        }
+        return { estimate, trimmed, counts, skipped, missing, other };
       }
 
       function replaceRoomState(snapshot) {
@@ -1562,6 +1702,7 @@
         participantAvatar,
         disambiguateParticipants,
         unanimousScore,
+        summarizeVotes,
         replaceRoomState,
       });
     })();
@@ -1608,9 +1749,16 @@
         dismissErrorBtn: document.getElementById('dismiss-error-btn'),
         connectionStatus: document.getElementById('connection-status'),
         reconnectBtn: document.getElementById('reconnect-btn'),
+        autoReveal: document.getElementById('auto-reveal'),
         revealBtn: document.getElementById('reveal-btn'),
         resetBtn: document.getElementById('reset-btn'),
         roundStatus: document.getElementById('round-status'),
+        roundSummary: document.getElementById('round-summary'),
+        summaryHeading: document.getElementById('summary-heading'),
+        suggestionScore: document.getElementById('suggestion-score'),
+        suggestionNote: document.getElementById('suggestion-note'),
+        trimNote: document.getElementById('trim-note'),
+        voteBreakdown: document.getElementById('vote-breakdown'),
         copyLinkBtn: document.getElementById('copy-link-btn'),
         copyFallback: document.getElementById('copy-fallback'),
         copyFallbackInput: document.getElementById('copy-fallback-input'),
@@ -1635,6 +1783,9 @@
         confirmedVote: null,
         pendingVotes: [],
         votingLocked: false,
+        autoRevealEnabled: false,
+        autoRevealTimer: null,
+        pendingRoundAction: null,
         ws: null,
         connectionSeq: 0,
         connectionStatus: 'idle',
@@ -1831,10 +1982,42 @@
         renderVoting();
       }
 
-      function handleRoundAction(event) {
+      function cancelAutoReveal() {
+        window.clearTimeout(appState.autoRevealTimer);
+        appState.autoRevealTimer = null;
+      }
+
+      function clearHostSettings() {
+        cancelAutoReveal();
+        appState.pendingRoundAction = null;
+        appState.autoRevealEnabled = false;
+        dom.autoReveal.checked = false;
+        dom.autoReveal.disabled = true;
+      }
+
+      function canAutoReveal() {
+        const { autoRevealEnabled, pendingRoundAction, roomState, userId } = appState;
+        return autoRevealEnabled && !pendingRoundAction && userId !== null && roomState?.hostId === userId &&
+          !roomState.revealed && roomState.users.length > 0 && roomState.users.every((user) => user.hasVoted);
+      }
+
+      function syncAutoReveal() {
+        if (!canAutoReveal()) {
+          cancelAutoReveal();
+        } else if (appState.autoRevealTimer === null) {
+          appState.autoRevealTimer = window.setTimeout(() => {
+            appState.autoRevealTimer = null;
+            if (canAutoReveal()) {
+              sendRoundAction('reveal');
+            }
+          }, CONFIG.AUTO_REVEAL_MS);
+        }
+      }
+
+      function sendRoundAction(type) {
         const { phase, connectionStatus, ws, roomState, userId } = appState;
         if (phase !== 'room' || connectionStatus !== 'connected' || !userId ||
-            roomState?.hostId !== userId || event.currentTarget.disabled) {
+            roomState?.hostId !== userId || appState.pendingRoundAction) {
           return;
         }
         if (ws?.readyState !== WebSocket.OPEN) {
@@ -1842,15 +2025,24 @@
           return;
         }
 
-        const type = event.currentTarget === dom.revealBtn ? 'reveal' : 'reset';
+        cancelAutoReveal();
+        appState.pendingRoundAction = type;
         ws.send(JSON.stringify({ type }));
-        dismissRoomError();
+      }
+
+      function handleRoundAction(event) {
+        if (!event.currentTarget.disabled) {
+          dismissRoomError();
+          sendRoundAction(event.currentTarget === dom.revealBtn ? 'reveal' : 'reset');
+        }
       }
 
       function renderRoundControls(isHost) {
-        const { revealed, users, votes } = appState.roomState;
+        const { revealed, users } = appState.roomState;
         const focused = document.activeElement;
         dom.hostPanel.hidden = !isHost;
+        dom.autoReveal.disabled = !isHost;
+        dom.autoReveal.checked = appState.autoRevealEnabled;
         dom.revealBtn.disabled = !isHost || revealed;
         dom.resetBtn.disabled = !isHost || (!revealed && !users.some((user) => user.hasVoted));
         if (isHost && focused === dom.revealBtn && revealed) {
@@ -1859,19 +2051,57 @@
           dom.revealBtn.focus();
         }
 
-        const messages = [];
-        if (revealed && votes && Object.keys(votes).length === 0) {
-          messages.push('No votes were cast this round.');
-        }
-        if (!isHost) {
-          messages.push(revealed
-            ? 'Waiting for the host to reset the round.'
-            : 'Waiting for the host to reveal votes.');
-        }
-        const status = messages.join(' ');
+        const status = isHost ? '' : revealed
+          ? 'Waiting for the host to reset the round.'
+          : 'Waiting for the host to reveal votes.';
         if (dom.roundStatus.textContent !== status) {
           dom.roundStatus.textContent = status;
         }
+      }
+
+      function clearRoundSummary() {
+        dom.roundSummary.hidden = true;
+        dom.suggestionScore.textContent = '';
+        dom.summaryHeading.textContent = '';
+        dom.suggestionNote.textContent = '';
+        dom.trimNote.textContent = '';
+        dom.voteBreakdown.replaceChildren();
+      }
+
+      function renderRoundSummary({ revealed, users, votes }) {
+        if (!revealed) {
+          clearRoundSummary();
+          return;
+        }
+
+        const { estimate, trimmed, counts, skipped, missing, other } = Core.summarizeVotes(users, votes);
+        dom.suggestionScore.hidden = estimate === null;
+        dom.suggestionScore.textContent = estimate ?? '';
+        dom.summaryHeading.textContent = estimate === null ? 'No suggested estimate' : 'Suggested estimate';
+        if (estimate === null) {
+          dom.suggestionNote.textContent = skipped || other
+            ? 'No numeric votes were cast this round.'
+            : 'No votes were cast this round.';
+        } else {
+          dom.suggestionNote.textContent = 'Suggestion only. Your team can discuss and agree on a different score.';
+        }
+        dom.trimNote.hidden = !trimmed;
+        dom.trimNote.textContent = trimmed ? `Trimmed one low (${trimmed[0]}) and one high (${trimmed[1]}) before averaging.` : '';
+
+        const items = [];
+        function addCount(label, count) {
+          const item = document.createElement('li');
+          item.textContent = `${label}: ${count}`;
+          items.push(item);
+        }
+        for (const [score, count] of counts) {
+          addCount(`${score} ${score === 1 ? 'point' : 'points'}`, count);
+        }
+        addCount('Skipped', skipped);
+        addCount('No vote', missing);
+        if (other) addCount('Other', other);
+        dom.voteBreakdown.replaceChildren(...items);
+        dom.roundSummary.hidden = false;
       }
 
       function createAvatar(userId) {
@@ -2012,6 +2242,7 @@
         dom.roomHeading.textContent = appState.roomId || '';
         renderVoting();
         renderRoundControls(isHost);
+        renderRoundSummary(appState.roomState);
         renderParticipants(participants, hostId, revealed, votes, opening);
         renderConsensus(Core.unanimousScore(appState.roomState), opening);
 
@@ -2108,9 +2339,11 @@
         if (dom.hostPanel.contains(document.activeElement)) {
           dom.roomHeading.focus();
         }
+        clearHostSettings();
         dom.revealBtn.disabled = true;
         dom.resetBtn.disabled = true;
         dom.roundStatus.textContent = '';
+        clearRoundSummary();
         renderConsensus(null, false);
         renderParticipants([], null, false);
         appState.confirmedVote = null;
@@ -2249,8 +2482,17 @@
           if (msg.type === 'state' && appState.userId !== null) {
             const previousState = appState.roomState;
             appState.roomState = Core.replaceRoomState(msg);
+            const { hostId, revealed, users } = appState.roomState;
+            if (previousState?.hostId !== hostId) {
+              clearHostSettings();
+            } else if ((appState.pendingRoundAction === 'reveal' && revealed) ||
+                       (appState.pendingRoundAction === 'reset' && !revealed && !users.some((user) => user.hasVoted))) {
+              // Joins and vote changes can arrive before the requested reveal or reset.
+              appState.pendingRoundAction = null;
+            }
             syncVoting(previousState);
             renderRoomView(previousState);
+            syncAutoReveal();
             if (appState.connectionStatus !== 'connected') {
               window.clearTimeout(appState.joinTimer);
               appState.retryCount = 0;
@@ -2274,6 +2516,12 @@
 
           if (msg.type === 'error' && typeof msg.message === 'string') {
             if (appState.phase === 'room') {
+              if (msg.message !== 'Voting is locked until reset' && msg.message !== 'Invalid vote message') {
+                appState.pendingRoundAction = null;
+              }
+              if (msg.message === 'Votes are already revealed' && appState.roomState?.revealed) {
+                return;
+              }
               if (msg.message === 'Voting is locked until reset') {
                 appState.pendingVotes.length = 0;
                 appState.votingLocked = true;
@@ -2534,6 +2782,10 @@
         dom.reconnectBtn.addEventListener('click', reconnectNow);
         dom.dismissErrorBtn.addEventListener('click', dismissRoomError);
         dom.copyLinkBtn.addEventListener('click', handleCopyInviteLink);
+        dom.autoReveal.addEventListener('change', () => {
+          appState.autoRevealEnabled = !dom.autoReveal.disabled && dom.autoReveal.checked;
+          syncAutoReveal();
+        });
         dom.revealBtn.addEventListener('click', handleRoundAction);
         dom.roomView.addEventListener('animationend', finishRoundEffect);
         dom.roomView.addEventListener('animationcancel', finishRoundEffect);

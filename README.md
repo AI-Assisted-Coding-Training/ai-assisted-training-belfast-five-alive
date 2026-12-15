@@ -36,7 +36,17 @@ Preflight check: Copilot Chat must reply to `Hello`.
 
 ## Crystal ball reveal
 
-Each seat's crystal ball glows when a vote is cast, including Skip. When the host reveals the round, the balls pop open to show each score, **Skipped** or **No vote**. If at least two people chose a score and all scores match, a burst of stars celebrates unanimous consensus. With reduced motion enabled, results and the consensus message appear instantly without animation.
+Each seat's crystal ball glows when a vote is cast, including Skip. On manual or automatic reveal, the balls pop open to show each score, **Skipped** or **No vote**. If at least two people chose a score and all scores match, a burst of stars celebrates unanimous consensus. With reduced motion enabled, results and the consensus message appear instantly without animation.
+
+## Suggested estimate
+
+After reveal, everyone sees the vote counts and a suggested Fibonacci score. With three or more numeric votes, the app leaves out one lowest and one highest score before averaging. It rounds to the nearest card, choosing the higher card on a tie. Skips and non-voters don't affect the average. The suggestion updates if someone leaves. Your team can always agree on a different score.
+
+## Auto-reveal
+
+Hosts can turn on **Auto-reveal when everyone votes or skips**. After the last vote, the room waits briefly before revealing. If someone joins during that pause, the room waits for their vote too. **Reveal Votes** still works at any time before reveal.
+
+Auto-reveal stays on across round resets. It starts off when you enter a room, reconnect or become host.
 
 ## Connection recovery
 
