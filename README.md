@@ -34,6 +34,10 @@ Preflight check: Copilot Chat must reply to `Hello`.
 | `transcripts/` | Local meeting transcript input, summaries, and archive folders (contents gitignored) |
 | `AGENTS.md` | Instructions and quick context automatically loaded for AI agents |
 
+## Crystal ball reveal
+
+Each seat's crystal ball glows when a vote is cast, including Skip. When the host reveals the round, the balls pop open to show each score, **Skipped** or **No vote**. If at least two people chose a score and all scores match, a burst of stars celebrates unanimous consensus. With reduced motion enabled, results and the consensus message appear instantly without animation.
+
 ## Connection recovery
 
 If you lose your connection, the room retries automatically. Choose **Reconnect now** to retry sooner or **Leave room** to stop. Rejoining starts a fresh session: previous votes and host status do not carry over. If you cannot join initially, check your connection and try again later; the room may be full or the service may still be starting.
