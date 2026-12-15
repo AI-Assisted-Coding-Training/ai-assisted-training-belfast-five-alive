@@ -26,7 +26,7 @@ Preflight check: Copilot Chat must reply to `Hello`.
 
 | Path | Contents |
 |---|---|
-| `index.html` | Single-file static Planning Poker frontend (room links, private Fibonacci and Skip voting, live participant status and voting progress) |
+| `index.html` | Single-file Madam Fibonacci frontend with `?room=` invites, private Fibonacci and Skip voting, live progress, automatic host handover notifications and an estimation table. Seats show mystical avatars, names, Host and You badges where applicable, and vote status. |
 | `.github/workflows/` | GitHub Actions workflow ([deploy-pages.yml](.github/workflows/deploy-pages.yml)) publishing `index.html` to GitHub Pages |
 | `docs/` | Project documentation: [API contract](docs/api-contract.md), [development & session onboarding guide](docs/development.md), and [initial meeting summary](docs/meeting-summary.md) |
 | `.agents/skills/` | Agent skills (`backlog-assistant`, `create-pull-request`, `implement`, `code-review`, `process-transcripts`, `grilling`) |

@@ -6,12 +6,14 @@ This guide supplements [AGENTS.md](../AGENTS.md) and [docs/api-contract.md](./ap
 
 ## 1. Current Repository State
 
-As of Story `#6` ("Cast hidden Fibonacci and skip votes"):
+Room entry (`#5`), private voting (`#6`), host handover (`#8`) and the Madam Fibonacci table (`#11`):
 
 - **Application code**: `index.html` hosts the live single-file WebSocket Planning Poker frontend (plain HTML, CSS, vanilla JS). Internally it separates pure helpers (`<script id="planning-poker-core">`, exposed as `window.PlanningPokerCore`) from DOM and WebSocket wiring (`<script id="planning-poker-app">`).
   - **Implemented**: Entry screen (create new room / join existing room), trimmed 1–32 char display name validation with `localStorage` persistence (`planningPoker.displayName`), auto-lowercased room code validation, `?room=<roomId>` URL sync relative to current path, connecting feedback with cancel, live WebSocket participant roster (`deck=fibonacci`, wholesale `state` replacement, `"You"` badge, deterministic fun adjective disambiguation for duplicate names), copy invite link with fallback, and clean leave-room disconnect.
   - **Private voting**: Select 1, 2, 3, 5, 8, 13, 21 or Skip to send a string vote immediately. Changing cards replaces the vote; selecting the same card does not retract it. Only the current tab highlights its selection. Each snapshot supplies the Voted/Waiting labels and `X of Y voted` count, with Skip indistinguishable from a score. Reveal or a lock error disables the deck. A reset clears the selection and re-enables voting.
-  - **Upcoming stories**: Reveal/reset/auto-reveal (`#7`, `#10`), host role/handover UI (`#8`), suggested Fibonacci estimate (`#9`), Madam Fibonacci table & animations (`#11`, `#12`), reconnect/error recovery (`#13`), and mobile/colour-blind hardening (`#14`).
+  - **Table**: The participant list wraps seats on either side of a decorative table. `participantAvatar(userId)` chooses an inline SVG motif and accent using the existing ID hash, independent of seat order or display name. Motifs can repeat; duplicate-name tags still distinguish people. A reconnect creates a new ID and can change the avatar. Seat badges and text reflect `hostId`, `hasVoted` and `revealed` on each snapshot without displaying vote values.
+  - **Host handover**: Every snapshot updates the Host badge and host-only panel. A change of `hostId` within the same connection triggers a six-second polite announcement using the roster's disambiguated label. The initial snapshot, including after rejoining, never triggers a handover. Reveal Votes and Reset Round are disabled placeholders until `#7`.
+  - **Upcoming stories**: Reveal/reset/auto-reveal (`#7`, `#10`), suggested Fibonacci estimate (`#9`), reveal animations (`#12`), reconnect/error recovery (`#13`), and mobile/colour-blind hardening (`#14`).
 - **Local tests**: `tests/` is gitignored so ad-hoc or local Node/browser test scripts can live under `tests/` without being committed to the repository.
 - **CI / Deployment workflow**: `.github/workflows/deploy-pages.yml` uses a two-job (`build` → `deploy`) GitHub Pages workflow with Node 24-native actions, staging only `index.html` (plus `.nojekyll`) into `_site/` on pushes to `main` (or manual `workflow_dispatch`).
 - **Backlog**: Managed in GitHub Issues for `AI-Assisted-Coding-Training/ai-assisted-training-belfast-five-alive` and Shared GitHub Project `#23` ("Planning Poker").
@@ -127,9 +129,10 @@ python3 -m http.server 8000 --bind 127.0.0.1
 When validating frontend changes, verify with **at least two browser tabs/windows** against the live backend:
 
 - [ ] **Create & Join**: Create room, copy/open invite link in second tab, verify both participants appear and first tab is host.
+- [ ] **Table**: Compare each user's motif and accent across tabs before and after roster changes. Check the Host and You badges, duplicate names and wrapping of 32-character names with 1, 4–6 and 20+ seats. Verify there are no external image or font requests.
 - [ ] **Voting**: Try every card, including numeric → Skip → numeric. Check the outgoing `value` is a string, only the local card is pressed, and the other tab sees Voted without the choice. Confirm the count changes on first votes, joins and departures but not replacements.
 - [ ] **Reveal & Lock**: Until host controls land, use a test WebSocket client as the first participant to send `{"type":"reveal"}`. Check all eight cards stay visible but disabled with a lock message, including for a new joiner. No vote should be sent.
 - [ ] **Reset**: Send `{"type":"reset"}` as host. Check all participants are Waiting, progress is zero, and the enabled deck has no selection.
-- [ ] **Host Handoff**: Close host tab; verify second tab automatically receives host controls without page reload.
+- [ ] **Host Handoff**: Join as A, B and C in order. Verify only A sees the host panel. Leave or close A; B sees “You are now the host” and the panel without a reload. C sees B's roster label in the banner and the Host badge moves to B. Rejoin A and confirm B remains host and A sees no handover banner. Repeat with duplicate names. Verify permission errors appear in the room alert without ending the session.
 - [ ] **Edge Cases**: Duplicate display names, reveal with 0 votes, long names (32 chars), special characters in names (XSS check), disconnect/reconnect feedback.
 - [ ] **Responsive & Accessible**: Keyboard navigation through cards/controls, clear focus states, usable at mobile (~375px) and desktop widths.
